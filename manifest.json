@@ -1,0 +1,17 @@
+{
+  "name": "Scenario Learner Pro",
+  "short_name": "ScenarioPro",
+  "description": "Apprendre ses textes de théâtre",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3b82f6",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3443/3443338.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

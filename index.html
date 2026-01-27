@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scenario Learner Pro - Apprendre ses textes de théâtre</title>
+  
+  <!-- Meta Tags pour le partage et SEO -->
+  <meta name="description" content="L'outil ultime pour les comédiens : importez vos textes, cachez vos répliques et répétez avec une lecture vocale intelligente.">
+  <meta property="og:title" content="Scenario Learner Pro">
+  <meta property="og:description" content="Apprenez vos textes de théâtre facilement sur PC et Mac.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#3b82f6">
+
+  <!-- Manifest pour l'installation en tant qu'App (PWA) -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3443/3443338.png">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <style>
+    #scriptContainer {
+      text-align: left !important;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      color: black;
+      transition: font-size 0.2s ease-out;
+    }
+
+    .didascalie-style {
+      color: #9ca3af !important;
+      font-style: italic;
+      font-weight: normal !important;
+    }
+
+    .replica-block {
+      border-left: 4px solid transparent;
+      padding-left: 56px;
+      margin-bottom: 1.5rem;
+      transition: all 0.2s ease;
+      width: 100%;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .replica-block:hover {
+      border-left-color: rgba(34, 197, 94, 0.3);
+    }
+
+    .is-playing-mode .replica-block:hover {
+      border-left-color: rgba(245, 158, 11, 0.2);
+    }
+
+    .replica-block.is-focused {
+      border-left-color: #22c55e !important;
+    }
+
+    .replica-block.is-focused-play {
+      border-left-color: #f59e0b !important;
+      background-color: rgba(251, 191, 36, 0.03);
+    }
+
+    .action-zone {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 56px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 8px;
+    }
+
+    .action-button {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: all 0.2s ease;
+      cursor: pointer;
+      background: transparent !important;
+      position: relative;
+    }
+
+    .action-button.is-ghost {
+      opacity: 0.2;
+      color: #64748b;
+    }
+
+    .action-button.is-ghost:hover {
+      opacity: 0.6;
+    }
+
+    .action-button.is-muted {
+      opacity: 0.4;
+      color: #64748b;
+      cursor: default;
+    }
+
+    .action-button.is-muted::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 20px;
+      height: 2px;
+      background-color: #ef4444;
+      transform: translate(-50%, -50%) rotate(-45deg);
+      border-radius: 1px;
+      box-shadow: 0 0 2px rgba(255, 255, 255, 0.8);
+      z-index: 10;
+    }
+
+    .action-button.is-active-manual {
+      color: #3b82f6;
+      opacity: 1;
+    }
+
+    .action-button.is-active-play {
+      color: #f59e0b;
+      opacity: 1;
+    }
+
+    .role-highlight {
+      background-color: #fef9c3 !important;
+      border-radius: 0.25rem;
+      padding: 0 0.25rem;
+      display: inline-block;
+      color: black !important;
+    }
+
+    .hidden-text {
+      visibility: hidden;
+      user-select: none;
+    }
+
+    .group:hover .hidden-text {
+      visibility: visible;
+      user-select: auto;
+    }
+
+    .force-visible {
+      visibility: visible !important;
+      user-select: auto !important;
+    }
+
+    .act-header {
+      width: 100%;
+      text-align: center;
+      font-size: 2.25rem;
+      font-weight: 900;
+      color: #1e3a8a;
+      margin-top: 4rem;
+      margin-bottom: 2rem;
+      padding-top: 2rem;
+      border-top: 4px double #e5e7eb;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .sticky-scene-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(4px);
+      padding: 10px 0;
+      width: 100%;
+    }
+
+    .scene-characters-list {
+      font-style: italic;
+      color: #6b7280;
+      font-size: 0.85em;
+      margin-top: -1rem;
+      margin-bottom: 2rem;
+      text-transform: uppercase;
+      font-weight: 400;
+    }
+
+    body.is-fullscreen #toolbar {
+      display: none;
+    }
+
+    /* Animations */
+    @keyframes pulse-ring-amber {
+      0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.6); }
+      70% { box-shadow: 0 0 0 12px rgba(245, 158, 11, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+    }
+
+    .pulse-heavy-btn {
+      animation: pulse-ring-amber 1.5s infinite ease-out;
+    }
+
+    @keyframes pulse-simple {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+
+    .pulse-icon-only {
+      animation: pulse-simple 1.5s infinite ease-in-out;
+    }
+
+    .pulse-next-arrow {
+      animation: pulse-simple 1.2s infinite ease-in-out;
+      color: #f59e0b;
+      margin-top: 4px;
+    }
+
+    .silence-timer-inline {
+      width: 24px;
+      height: 24px;
+    }
+
+    .silence-ring {
+      fill: none;
+      stroke: #f1f5f9;
+      stroke-width: 3;
+    }
+
+    .silence-progress {
+      fill: none;
+      stroke: #f59e0b;
+      stroke-width: 3;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    .scene-select-wrapper {
+      max-width: 200px;
+      min-width: 140px;
+      display: flex;
+      align-items: center;
+      background: #f3f4f6;
+      border-radius: 4px;
+      padding: 0 4px;
+      overflow: hidden;
+      flex: 1 1 auto;
+    }
+
+    #sceneSelect {
+      width: 100%;
+      background: transparent;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      color: #111827;
+      cursor: pointer;
+      padding: 8px 4px;
+      outline: none;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow: hidden;
+      appearance: none;
+    }
+
+    #sceneSelect:hover {
+      background: #e5e7eb;
+    }
+
+    /* --- HELP MODAL STYLES --- */
+    #helpOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .help-card {
+      background: white;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      width: 100%;
+      max-width: 440px;
+      padding: 32px;
+      position: relative;
+    }
+
+    .shortcut-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 8px;
+      margin: 24px 0;
+      max-width: 280px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .kbd-key {
+      background: #fafafa;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      font-size: 9px;
+      font-weight: 500;
+      color: #1f2937;
+      text-align: center;
+      transition: all 0.1s;
+    }
+
+    .kbd-key i {
+      margin-bottom: 2px;
+      color: #4b5563;
+      width: 14px;
+      height: 14px;
+    }
+
+    .kbd-key.wide {
+        grid-column: span 3;
+        flex-direction: row;
+        gap: 8px;
+        background: #ffffff;
+    }
+
+    .key-label {
+      font-size: 8px;
+      text-transform: uppercase;
+      color: #9ca3af;
+      margin-top: 1px;
+      letter-spacing: 0.02em;
+    }
+
+    .key-info-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .kbd-minimal {
+      min-width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 11px;
+      background: #f8fafc;
+      color: #475569;
+    }
+
+    /* --- ONBOARDING STYLES --- */
+    .onboarding-container {
+      max-width: 440px;
+      margin: 80px auto;
+      text-align: left;
+    }
+
+    .onboarding-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 2.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .onboarding-section {
+      margin-bottom: 2rem;
+    }
+
+    .onboarding-section h3 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #1e293b;
+      margin-bottom: 0.4rem;
+    }
+
+    .onboarding-section p {
+      font-size: 0.85rem;
+      color: #64748b;
+      line-height: 1.6;
+    }
+
+    .onboarding-shortcut-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    /* --- SETTINGS POPOVER --- */
+    #settingsPopover {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      margin-top: 8px;
+      width: 240px;
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      padding: 16px;
+      z-index: 100;
+      display: none;
+      user-select: none;
+    }
+
+    .settings-label {
+      font-size: 11px;
+      color: #64748b;
+      line-height: 1.4;
+      margin-bottom: 12px;
+      pointer-events: none;
+    }
+
+    .slider-container {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .slider-symbol {
+      font-size: 12px;
+      font-weight: 900;
+      color: #cbd5e1;
+      pointer-events: none;
+    }
+
+    input[type=range] {
+      width: 100%;
+      height: 4px;
+      background: #f1f5f9;
+      border-radius: 2px;
+      appearance: none;
+      cursor: pointer;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      background: #3b82f6;
+      border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+  </style>
+<link rel="stylesheet" href="/index.css">
+</head>
+
+<body class="bg-gray-50 min-h-screen flex flex-col">
+
+  <header id="toolbar" class="bg-white border-b shadow-sm sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 py-2 space-y-2">
+      <div class="flex items-center justify-between gap-4 flex-wrap">
+
+        <div class="flex items-center">
+          <button id="importBtn"
+            class="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded transition-colors">
+            <i data-lucide="upload" class="w-3 h-3"></i> Import DOCX
+          </button>
+          <input type="file" id="fileInput" class="hidden" accept=".docx">
+        </div>
+
+        <div class="flex items-center gap-6">
+          <div id="roleGroup" class="flex items-center hidden relative h-[36px]">
+            <select id="roleSelect"
+              class="h-full px-2 text-xs border-none focus:ring-0 bg-[#f8f8f8] hover:bg-[#f2f2f2] rounded outline-none text-gray-900 font-bold cursor-pointer transition-colors min-w-[100px]"></select>
+            <div class="flex items-center justify-center px-1 h-full">
+              <span id="roleCounter" class="text-[10px] font-bold text-gray-500 tabular-nums">0 / 0</span>
+            </div>
+            <div class="w-px h-4 bg-gray-300 mx-2"></div>
+            <button id="resetRoleBtn" title="Reset à ma première réplique (R)"
+              class="w-8 h-8 flex items-center justify-center hover:bg-gray-100 text-green-600 transition-colors">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            </button>
+            <div id="roleProgressBar" class="absolute bottom-0 left-0 h-[2px] bg-green-500 transition-all duration-300"
+              style="width: 0%"></div>
+          </div>
+
+          <div id="sceneNav" class="flex items-center hidden gap-1 h-[36px]">
+            <button id="prevSceneBtn" title="Précédent"
+              class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-600 transition-colors">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <div class="h-full flex items-center scene-select-wrapper">
+              <select id="sceneSelect" class="focus:ring-0"></select>
+            </div>
+            <button id="nextSceneBtn" title="Suivant"
+              class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-600 transition-colors">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+            <div class="w-px h-4 bg-gray-300 mx-1"></div>
+            <button id="resetBtn" title="Recommencer la section"
+              class="w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100 text-green-600 transition-colors">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <button id="zoomOutBtn"
+            class="w-8 h-8 flex items-center justify-center border border-transparent rounded hover:bg-gray-100 text-xs font-medium text-gray-600 transition-colors">
+            A-
+          </button>
+          <button id="zoomInBtn"
+            class="w-8 h-8 flex items-center justify-center border border-transparent rounded hover:bg-gray-100 text-sm font-bold text-gray-800 transition-colors">
+            A+
+          </button>
+          <button id="fullscreenBtn" title="Plein écran (Echap pour sortir)"
+            class="w-8 h-8 flex items-center justify-center border border-transparent rounded hover:bg-gray-100 text-gray-600 transition-colors">
+            <i data-lucide="maximize" class="w-3.5 h-3.5"></i>
+          </button>
+          <div class="w-px h-4 bg-gray-200 mx-1"></div>
+          <button id="helpBtn" title="Aide et Raccourcis (?)"
+            class="w-8 h-8 flex items-center justify-center border border-transparent rounded bg-slate-50 text-slate-600 hover:bg-slate-100 transition-colors">
+            <i data-lucide="help-circle" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-center gap-6 text-xs text-black border-t pt-2 flex-wrap">
+        <div class="flex items-center gap-3">
+          <span class="text-gray-800 font-medium uppercase tracking-wide text-[10px]"> Mode de rôle : </span>
+          <label class="flex items-center gap-1.5 cursor-pointer hover:text-black transition-colors">
+            <input type="radio" name="appMode" value="reading" class="text-blue-600 focus:ring-0 cursor-pointer">
+            visible
+          </label>
+          <div class="w-px h-3 bg-gray-300"></div>
+          <label class="flex items-center gap-1.5 cursor-pointer hover:text-black transition-colors">
+            <input type="radio" name="appMode" value="learning" checked
+              class="text-blue-600 focus:ring-0 cursor-pointer"> caché
+          </label>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-1.5 cursor-pointer hover:text-black transition-colors">
+            <input type="checkbox" id="revealPassedCheck" class="rounded text-blue-600 focus:ring-0 cursor-pointer">
+            Révélation progressive
+          </label>
+        </div>
+
+        <div class="w-px h-3 bg-gray-300"></div>
+
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-1.5 relative">
+            <button id="masterTtsBtn" title="Lecture Vocale Manuelle"
+              class="w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100 text-gray-400 transition-all border border-gray-200">
+              <i id="masterTtsIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+            </button>
+            <button id="playAutoBtn" title="Lecture Automatique (P)"
+              class="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-50 hover:bg-gray-100 rounded transition-all border border-gray-200">
+              <i id="playIcon" data-lucide="play" class="w-3.5 h-3.5"></i>
+              <span id="playText">AutoPlay (P)</span>
+            </button>
+            
+            <button id="settingsBtn" title="Réglages du temps de pause"
+              class="w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100 text-gray-400 transition-all border border-gray-200">
+              <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Popover de réglages -->
+            <div id="settingsPopover">
+              <p class="settings-label">Ajuste le temps de pause accordé pour dire votre réplique</p>
+              <div class="slider-container">
+                <div class="flex items-center gap-3 mb-1">
+                  <span class="slider-symbol">&lt;</span>
+                  <input type="range" id="silenceSlider" min="0.5" max="2.5" step="0.1" value="1">
+                  <span class="slider-symbol">&gt;</span>
+                </div>
+                <div class="slider-labels">
+                  <span>Rapide</span>
+                  <span>Lent</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="w-px h-3 bg-gray-300"></div>
+          <select id="voiceSelect"
+            class="max-w-[150px] bg-transparent border-none text-[10px] text-gray-500 truncate hidden focus:ring-0 cursor-pointer hover:text-black"></select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="content" class="flex-1 overflow-y-auto p-8">
+    <div id="scriptContainer" tabindex="0" class="max-w-4xl mx-auto bg-white shadow-lg rounded-lg p-8 outline-none">
+      <div class="onboarding-container">
+        <h1 class="onboarding-title">Pour commencer</h1>
+
+        <div class="onboarding-section">
+          <h3>1. Importez votre texte</h3>
+          <p>Cliquez sur <strong>Import DOCX</strong> dans la barre d'outils pour charger votre fichier Word.</p>
+        </div>
+
+        <div class="onboarding-section">
+          <h3>2. Choisissez votre rôle</h3>
+          <p>Sélectionnez votre personnage dans le menu déroulant</p>
+        </div>
+
+        <div class="onboarding-section">
+          <h3>3. Navigation :</h3>
+          <div class="mt-2">
+            <div class="onboarding-shortcut-row">
+              <span class="shortcut-desc">navigation dans le texte :</span>
+              <span class="shortcut-val">↓, ↑ , Espace</span>
+            </div>
+            <div class="onboarding-shortcut-row">
+              <span class="shortcut-desc">navigation dans ton rôle :</span>
+              <span class="shortcut-val">&larr;, &rarr;</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- --- OVERLAY D'AIDE --- -->
+  <div id="helpOverlay">
+    <div class="help-card">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-lg font-bold text-slate-800 tracking-tight">Raccourcis de navigation</h2>
+        <button id="closeHelpBtn" class="text-slate-400 hover:text-slate-600 transition-colors">
+            <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="shortcut-grid">
+        <div class="invisible"></div>
+        <div class="kbd-key" title="Réplique précédente">
+            <i data-lucide="arrow-up"></i>
+            <span class="key-label">Précédent</span>
+        </div>
+        <div class="invisible"></div>
+
+        <div class="kbd-key" title="Ma réplique précédente">
+            <i data-lucide="arrow-left"></i>
+            <span class="key-label">Moi Préc.</span>
+        </div>
+        <div class="flex items-center justify-center">
+            <div class="w-1.5 h-1.5 bg-slate-200 rounded-full"></div>
+        </div>
+        <div class="kbd-key" title="Ma réplique suivante">
+            <i data-lucide="arrow-right"></i>
+            <span class="key-label">Moi Suiv.</span>
+        </div>
+
+        <div class="invisible"></div>
+        <div class="kbd-key" title="Réplique suivante">
+            <i data-lucide="arrow-down"></i>
+            <span class="key-label">Suivant</span>
+        </div>
+        <div class="invisible"></div>
+
+        <div class="kbd-key wide" title="Réplique suivante">
+            <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Espace</span>
+            <span class="key-label">Suivant / Start</span>
+        </div>
+      </div>
+
+      <div class="space-y-1 mt-6">
+        <div class="key-info-row">
+            <span class="kbd-minimal">P</span>
+            <span class="text-xs text-slate-600">Lecture automatique / Pause</span>
+        </div>
+        <div class="key-info-row">
+            <span class="kbd-minimal">R</span>
+            <span class="text-xs text-slate-600">Retour au début de mon rôle</span>
+        </div>
+        <div class="key-info-row">
+            <span class="kbd-minimal">Esc</span>
+            <span class="text-xs text-slate-600">Quitter le plein écran</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = {
+      revealPassed: false,
+      ttsEnabled: false,
+      prePlayTtsEnabled: false, 
+      isPlaying: false,
+      isSilencing: false,
+      silenceProgress: 0,
+      silenceMultiplier: 1.0, 
+      lastSpokenBlockIndex: -1,
+      elements: [],
+      characters: [],
+      scenes: [], 
+      selectedRole: '',
+      currentElementIndex: -1,
+      mode: 'learning',
+      voices: [],
+      selectedVoice: null
+    };
+
+    let fontSize = 18;
+    let silenceTimeout = null;
+    let silenceInterval = null;
+
+    const roleSelect = document.getElementById('roleSelect');
+    const sceneSelect = document.getElementById('sceneSelect');
+    const sceneNav = document.getElementById('sceneNav');
+    const scriptContainer = document.getElementById('scriptContainer');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const playAutoBtn = document.getElementById('playAutoBtn');
+    const playIcon = document.getElementById('playIcon');
+    const masterTtsBtn = document.getElementById('masterTtsBtn');
+    const masterTtsIcon = document.getElementById('masterTtsIcon');
+    const helpOverlay = document.getElementById('helpOverlay');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsPopover = document.getElementById('settingsPopover');
+    const silenceSlider = document.getElementById('silenceSlider');
+
+    function toggleHelp() {
+        const isVisible = helpOverlay.style.display === 'flex';
+        helpOverlay.style.display = isVisible ? 'none' : 'flex';
+        if (helpOverlay.style.display === 'none') scriptContainer.focus();
+    }
+
+    document.getElementById('helpBtn').onclick = toggleHelp;
+    document.getElementById('closeHelpBtn').onclick = toggleHelp;
+    helpOverlay.onclick = (e) => { if(e.target === helpOverlay) toggleHelp(); };
+
+    settingsBtn.onclick = (e) => {
+      e.stopPropagation();
+      const isVisible = settingsPopover.style.display === 'block';
+      settingsPopover.style.display = isVisible ? 'none' : 'block';
+      scriptContainer.focus();
+    };
+    
+    document.addEventListener('click', (e) => {
+      if (!settingsPopover.contains(e.target) && e.target !== settingsBtn) {
+        if (settingsPopover.style.display === 'block') {
+          settingsPopover.style.display = 'none';
+          scriptContainer.focus();
+        }
+      }
+    });
+    silenceSlider.oninput = (e) => {
+      state.silenceMultiplier = parseFloat(e.target.value);
+    };
+
+    function parseScriptFromHtml(htmlContent) {
+      const elementsList = [];
+      const charactersSet = new Set();
+      const navigationPoints = [];
+      let currentCharacter = null;
+      let currentActTitle = "";
+      let repliqueId = 0;
+      let firstSectionFound = false;
+      
+      const doc = new DOMParser().parseFromString(htmlContent, 'text/html');
+      const paragraphs = Array.from(doc.querySelectorAll('p'));
+
+      paragraphs.forEach((p, idx) => {
+        let text = p.textContent.replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\u00A0/g, ' ').trim();
+        if (!text) return;
+
+        const isAct = text.startsWith('##');
+        const isScene = text.startsWith('#') && !isAct;
+        const isBold = p.querySelector('strong, b') && p.querySelector('strong, b').textContent.trim() === text;
+        const isAllCaps = text === text.toUpperCase() && text.length > 1 && text.length < 30 && /[A-Z]/.test(text);
+        const isItalicOnly = p.querySelector('em, i') && p.querySelector('em, i').textContent.trim() === text && !isBold;
+
+        if (isAct) {
+          firstSectionFound = true;
+          currentActTitle = text.replace(/^##\s*/, '');
+          elementsList.push({ type: 'act', text: currentActTitle });
+          navigationPoints.push({ 
+            displayTitle: currentActTitle, 
+            type: 'act',
+            elementIndex: elementsList.length - 1,
+            characters: []
+          });
+          currentCharacter = null;
+        }
+        else if (isScene) {
+          firstSectionFound = true;
+          const sceneTitle = text.replace(/^#\s*/, '');
+          elementsList.push({ type: 'scene', text: sceneTitle });
+          navigationPoints.push({ 
+            displayTitle: sceneTitle, 
+            type: 'scene',
+            parentAct: currentActTitle,
+            elementIndex: elementsList.length - 1,
+            characters: []
+          });
+          currentCharacter = null;
+        } 
+        else if (!firstSectionFound) {
+          elementsList.push({ type: 'title', text: text });
+        }
+        else if ((isBold || isAllCaps) && text.length < 50) {
+          currentCharacter = text;
+          charactersSet.add(text);
+          elementsList.push({ type: 'character', text: text });
+        } 
+        else if (isItalicOnly) {
+          elementsList.push({ type: 'didascalie', text: text });
+        } 
+        else if (currentCharacter) {
+          const parts = [];
+          p.childNodes.forEach(node => {
+            let content = node.textContent.replace(/\u00A0/g, ' ');
+            if (!content.trim()) {
+               if (content.length > 0) parts.push({ type: 'text', content: content });
+               return;
+            }
+
+            if (node.nodeName === 'EM' || node.nodeName === 'I') {
+              parts.push({ type: 'didascalie', content: content });
+            } else {
+              parts.push({ type: 'text', content: content });
+            }
+          });
+
+          if (parts.length === 0) parts.push({ type: 'text', content: text });
+
+          elementsList.push({ 
+            type: 'replique', 
+            character: currentCharacter, 
+            parts: parts, 
+            repliqueId: repliqueId++ 
+          });
+        }
+      });
+      
+      let currentNavPoint = null;
+      elementsList.forEach((el, index) => {
+          if (el.type === 'act' || el.type === 'scene') {
+              currentNavPoint = navigationPoints.find(n => n.elementIndex === index);
+          } else if (el.type === 'character' && currentNavPoint) {
+              if (!currentNavPoint.characters.includes(el.text)) {
+                  currentNavPoint.characters.push(el.text);
+              }
+          }
+      });
+
+      state.elements = elementsList;
+      state.characters = Array.from(charactersSet);
+      state.scenes = navigationPoints;
+      populateMenus();
+    }
+
+    function populateMenus() {
+      roleSelect.innerHTML = '<option value="">Rôle...</option>';
+      state.characters.forEach(char => {
+        const opt = document.createElement('option');
+        opt.value = char; opt.textContent = char;
+        roleSelect.appendChild(opt);
+      });
+      document.getElementById('roleGroup').classList.toggle('hidden', state.characters.length === 0);
+      
+      sceneSelect.innerHTML = '<option value="">Navigation...</option>';
+      state.scenes.forEach((nav, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        if (nav.type === 'act') {
+          opt.textContent = nav.displayTitle.toUpperCase();
+          opt.style.fontWeight = "bold";
+        } else {
+          const prefix = nav.parentAct ? `${nav.parentAct.toUpperCase()} - ` : "";
+          opt.textContent = prefix + nav.displayTitle;
+        }
+        sceneSelect.appendChild(opt);
+      });
+      sceneNav.classList.toggle('hidden', state.scenes.length === 0);
+    }
+
+    function loadVoices() {
+      let v = window.speechSynthesis.getVoices();
+      if (v.length === 0) return;
+      state.voices = v.sort((a, b) => a.lang.includes('fr') ? -1 : 1);
+      voiceSelect.innerHTML = '';
+      state.voices.forEach((voice, index) => {
+        if (voice.lang.includes('fr')) {
+          const opt = document.createElement('option');
+          opt.value = index; opt.textContent = `${voice.name} (${voice.lang})`;
+          voiceSelect.appendChild(opt);
+        }
+      });
+      if (state.voices.length > 0) {
+        voiceSelect.classList.remove('hidden');
+        const best = Array.from(voiceSelect.options).findIndex(o => o.textContent.includes('Google') && o.textContent.includes('fr'));
+        voiceSelect.selectedIndex = best !== -1 ? best : 0;
+        state.selectedVoice = state.voices[voiceSelect.options[voiceSelect.selectedIndex].value];
+      }
+    }
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+
+    function nextAutoStep() {
+      if (!state.isPlaying) return;
+      let nextIdx = -1;
+      for (let i = state.currentElementIndex + 1; i < state.elements.length; i++) {
+        if (state.elements[i].type === 'character') { nextIdx = i; break; }
+      }
+      if (nextIdx !== -1) {
+        state.currentElementIndex = nextIdx;
+        renderInterface();
+      } else {
+        stopPlay();
+      }
+    }
+
+    function stopPlay() {
+      state.isPlaying = false;
+      state.isSilencing = false;
+      state.ttsEnabled = state.prePlayTtsEnabled;
+      
+      clearTimeout(silenceTimeout);
+      clearInterval(silenceInterval);
+      window.speechSynthesis.cancel();
+      updatePlayUI();
+      renderInterface(true);
+    }
+
+    function togglePlay() {
+      if (state.isPlaying) {
+        stopPlay();
+      } else {
+        state.prePlayTtsEnabled = state.ttsEnabled;
+        state.isPlaying = true;
+        state.ttsEnabled = true;
+        state.lastSpokenBlockIndex = -1;
+        updatePlayUI();
+        renderInterface();
+        scriptContainer.focus();
+      }
+    }
+
+    function toggleMasterTts() {
+      if (state.isPlaying) return; 
+      state.ttsEnabled = !state.ttsEnabled;
+      if (!state.ttsEnabled) window.speechSynthesis.cancel();
+      else state.lastSpokenBlockIndex = -1;
+      renderInterface(true);
+      scriptContainer.focus();
+    }
+
+    function updatePlayUI() {
+      if (state.isPlaying) {
+        playAutoBtn.classList.remove('text-gray-600', 'bg-gray-50', 'border-gray-200');
+        playAutoBtn.classList.add('text-amber-600', 'bg-amber-50', 'border-amber-200', 'pulse-heavy-btn');
+        playIcon.classList.add('pulse-icon-only');
+        document.getElementById('playText').textContent = "Pause (P)";
+        scriptContainer.classList.add('is-playing-mode');
+      } else {
+        playAutoBtn.classList.add('text-gray-600', 'bg-gray-50', 'border-gray-200');
+        playAutoBtn.classList.remove('text-amber-600', 'bg-amber-50', 'border-amber-200', 'pulse-heavy-btn');
+        playIcon.classList.remove('pulse-icon-only');
+        document.getElementById('playText').textContent = "AutoPlay (P)";
+        scriptContainer.classList.remove('is-playing-mode');
+      }
+    }
+
+    function handleSilence(text) {
+      if (!state.isPlaying) return;
+      state.isSilencing = true;
+      const totalDuration = Math.max(1200, text.length * 65 * state.silenceMultiplier);
+      let startTime = Date.now();
+      renderInterface(true);
+      clearInterval(silenceInterval);
+      silenceInterval = setInterval(() => {
+        const elapsed = Date.now() - startTime;
+        state.silenceProgress = Math.min(100, (elapsed / totalDuration) * 100);
+        const ring = document.querySelector('.silence-progress');
+        if (ring) {
+          const radius = 10.5;
+          const circumference = 2 * Math.PI * radius;
+          const offset = circumference - (state.silenceProgress / 100) * circumference;
+          ring.style.strokeDasharray = `${circumference} ${circumference}`;
+          ring.style.strokeDashoffset = offset;
+        }
+        if (elapsed >= totalDuration) clearInterval(silenceInterval);
+      }, 50);
+      clearTimeout(silenceTimeout);
+      silenceTimeout = setTimeout(() => {
+        state.isSilencing = false;
+        clearInterval(silenceInterval);
+        nextAutoStep();
+      }, totalDuration);
+    }
+
+    function speakCurrentBlock(force = false) {
+      clearTimeout(silenceTimeout);
+      clearInterval(silenceInterval);
+      state.isSilencing = false;
+
+      if (!state.ttsEnabled && !state.isPlaying) return;
+      if (state.currentElementIndex === -1) return;
+
+      const charElement = state.elements[state.currentElementIndex];
+      if (charElement?.type !== 'character') return;
+
+      if (!force && state.currentElementIndex === state.lastSpokenBlockIndex) return;
+
+      const isMyRole = state.selectedRole && charElement.text === state.selectedRole;
+      let fullTextToSpeak = "";
+      
+      for (let i = state.currentElementIndex + 1; i < state.elements.length; i++) {
+        const el = state.elements[i];
+        if (el.type === 'character' || el.type === 'scene' || el.type === 'act') break;
+        if (el.type === 'replique') {
+          const speakable = el.parts.filter(p => p.type === 'text').map(p => p.content).join(" ");
+          fullTextToSpeak += speakable + " ";
+        }
+      }
+
+      if (state.mode === 'learning' && isMyRole) {
+        window.speechSynthesis.cancel();
+        state.lastSpokenBlockIndex = state.currentElementIndex;
+        if (state.isPlaying) handleSilence(fullTextToSpeak);
+        return;
+      }
+
+      if (fullTextToSpeak.trim()) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(fullTextToSpeak.trim());
+        if (state.selectedVoice) utterance.voice = state.selectedVoice;
+        utterance.lang = 'fr-FR';
+        utterance.onend = () => { if (state.isPlaying) nextAutoStep(); };
+        window.speechSynthesis.speak(utterance);
+        state.lastSpokenBlockIndex = state.currentElementIndex;
+      } else if (state.isPlaying) {
+        nextAutoStep();
+      }
+    }
+
+    function updateRoleCounter() {
+      const counterSpan = document.getElementById('roleCounter');
+      const progressBar = document.getElementById('roleProgressBar');
+      if (!state.selectedRole) {
+        counterSpan.textContent = "0 / 0";
+        progressBar.style.width = "0%";
+        return;
+      }
+      const myReplicas = state.elements
+        .map((el, index) => ({ ...el, originalIndex: index }))
+        .filter(el => el.type === 'character' && el.text === state.selectedRole);
+      const total = myReplicas.length;
+      const currentIndexInRole = myReplicas.findIndex(r => r.originalIndex >= state.currentElementIndex);
+      const currentDisplay = currentIndexInRole === -1 ? total : Math.max(1, currentIndexInRole + (state.elements[state.currentElementIndex]?.text === state.selectedRole ? 1 : 0));
+      counterSpan.textContent = `${currentDisplay} / ${total}`;
+      const percent = total > 0 ? (currentDisplay / total) * 100 : 0;
+      progressBar.style.width = `${percent}%`;
+    }
+
+    function renderInterface(preventScroll = false) {
+      const currentNavPoint = state.scenes.slice().reverse().find(s => s.elementIndex <= state.currentElementIndex);
+      if (currentNavPoint) {
+        sceneSelect.value = state.scenes.indexOf(currentNavPoint);
+        sceneSelect.title = sceneSelect.options[sceneSelect.selectedIndex]?.text || "";
+      }
+      roleSelect.value = state.selectedRole;
+      
+      if (state.isPlaying) {
+        masterTtsBtn.className = "w-8 h-8 flex items-center justify-center rounded text-amber-600 bg-amber-50 border border-amber-200 cursor-not-allowed";
+      } else if (state.ttsEnabled) {
+        masterTtsBtn.className = "w-8 h-8 flex items-center justify-center rounded text-blue-600 bg-blue-50 border border-blue-200";
+      } else {
+        masterTtsBtn.className = "w-8 h-8 flex items-center justify-center rounded text-gray-400 border border-gray-200 hover:bg-gray-100";
+      }
+
+      if (state.elements.length === 0) return;
+
+      scriptContainer.innerHTML = '';
+      const fragment = document.createDocumentFragment();
+      let currentBlockDiv = null;
+
+      state.elements.forEach((el, index) => {
+        if (el.type === 'title') {
+          const div = document.createElement('div');
+          div.className = "w-full text-center text-2xl font-serif font-bold my-4 text-gray-800 uppercase tracking-widest";
+          div.textContent = el.text;
+          fragment.appendChild(div);
+        }
+        else if (el.type === 'act') {
+          currentBlockDiv = null;
+          const div = document.createElement('div');
+          div.id = `block-${index}`;
+          div.className = "act-header";
+          div.textContent = el.text;
+          fragment.appendChild(div);
+        }
+        else if (el.type === 'scene') {
+          currentBlockDiv = null;
+          const div = document.createElement('div');
+          div.id = `block-${index}`;
+          div.className = "text-2xl font-bold mt-12 mb-6 border-b-2 border-gray-200 pb-2 text-blue-800 sticky-scene-header";
+          div.textContent = el.text;
+          fragment.appendChild(div);
+
+          const navObj = state.scenes.find(s => s.elementIndex === index);
+          if (navObj && navObj.characters.length > 0) {
+              const charListDiv = document.createElement('div');
+              charListDiv.className = "scene-characters-list w-full text-left";
+              charListDiv.textContent = navObj.characters.join(', ');
+              fragment.appendChild(charListDiv);
+          }
+        } else if (el.type === 'character') {
+          currentBlockDiv = document.createElement('div');
+          currentBlockDiv.id = `block-${index}`;
+          const isCurrent = index === state.currentElementIndex;
+          let focusClass = isCurrent ? (state.isPlaying ? "is-focused-play" : "is-focused") : "";
+
+          currentBlockDiv.className = `replica-block cursor-pointer ${focusClass}`;
+          currentBlockDiv.onclick = (e) => {
+            if (e.target.closest('.action-button')) return;
+            state.currentElementIndex = index;
+            state.lastSpokenBlockIndex = -1;
+            renderInterface();
+          };
+          fragment.appendChild(currentBlockDiv);
+
+          if (isCurrent) {
+            const actionZone = document.createElement('div');
+            actionZone.className = "action-zone";
+            
+            const isMyRole = state.selectedRole && el.text === state.selectedRole;
+            const isLearningMyRole = state.mode === 'learning' && isMyRole;
+
+            const btn = document.createElement('div');
+            let btnClass = "action-button ";
+
+            if (state.isSilencing) {
+              btn.className = btnClass + " is-active-play";
+              btn.innerHTML = `
+                  <svg class="silence-timer-inline" viewBox="0 0 24 24">
+                    <circle class="silence-ring" cx="12" cy="12" r="10.5"></circle>
+                    <circle class="silence-progress" cx="12" cy="12" r="10.5" style="stroke-dasharray: 66 66; stroke-dashoffset: 66"></circle>
+                  </svg>
+                `;
+            } 
+            else if (isLearningMyRole) {
+              btn.className = btnClass + " is-muted";
+              btn.innerHTML = `<i data-lucide="volume-2" class="w-4 h-4"></i>`;
+            }
+            else {
+              if (state.isPlaying) btnClass += "is-active-play";
+              else if (state.ttsEnabled) btnClass += "is-active-manual";
+              else btnClass += "is-ghost";
+
+              btn.className = btnClass;
+              btn.innerHTML = `<i data-lucide="volume-2" class="w-4 h-4"></i>`;
+              
+              btn.onclick = (e) => {
+                e.stopPropagation();
+                if (state.isPlaying) {
+                  stopPlay();
+                } else if (state.ttsEnabled) {
+                  state.ttsEnabled = false;
+                  window.speechSynthesis.cancel();
+                  renderInterface();
+                } else {
+                  state.ttsEnabled = true;
+                  state.lastSpokenBlockIndex = -1;
+                  renderInterface();
+                }
+              };
+            }
+            
+            actionZone.appendChild(btn);
+
+            if (state.isPlaying) {
+              const nextArrow = document.createElement('div');
+              nextArrow.className = "pulse-next-arrow";
+              nextArrow.innerHTML = '<i data-lucide="arrow-down" class="w-4 h-4"></i>';
+              actionZone.appendChild(nextArrow);
+            }
+            currentBlockDiv.appendChild(actionZone);
+          }
+
+          const div = document.createElement('div');
+          const charTextColor = state.isPlaying && isCurrent ? 'text-amber-800' : 'text-blue-900';
+          div.className = `font-bold text-lg mt-2 mb-0 transition-all ${isCurrent ? charTextColor + ' scale-105 origin-left' : charTextColor + ' opacity-70'}`;
+          div.textContent = el.text;
+          currentBlockDiv.appendChild(div);
+        } else if (currentBlockDiv) {
+          const div = document.createElement('div');
+          if (el.type === 'didascalie') {
+            div.className = "didascalie-style my-2 text-sm text-left";
+            div.textContent = el.text;
+          } else if (el.type === 'replique') {
+            const isRole = state.selectedRole && el.character === state.selectedRole;
+            const isFocused = (state.currentElementIndex !== -1 && state.elements[state.currentElementIndex].text === el.character && !isRole);
+            const focusedBg = state.isPlaying ? 'bg-amber-50' : 'bg-green-50';
+            
+            div.className = `mb-2 py-2 transition-all ${isFocused ? focusedBg : ''} text-left group leading-relaxed`;
+            
+            const htmlParts = el.parts.map(p => {
+              if (p.type === 'didascalie') {
+                return `<span class="didascalie-style">${p.content}</span>`;
+              } else {
+                if (isRole) {
+                  const show = (state.mode === 'reading') || (state.revealPassed && index < state.currentElementIndex);
+                  return `<span class="role-highlight"><span class="${show ? 'force-visible' : 'hidden-text'}">${p.content}</span></span>`;
+                } else {
+                  return p.content;
+                }
+              }
+            });
+            div.innerHTML = htmlParts.join("");
+          }
+          currentBlockDiv.appendChild(div);
+        }
+      });
+
+      scriptContainer.appendChild(fragment);
+      lucide.createIcons();
+      speakCurrentBlock();
+
+      if (!preventScroll) {
+        const cur = document.querySelector('.replica-block.is-focused, .replica-block.is-focused-play');
+        if (cur) cur.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      updateRoleCounter();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (settingsPopover.style.display === 'block') {
+        settingsPopover.style.display = 'none';
+        scriptContainer.focus();
+      }
+
+      if (state.elements.length === 0 || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.code === 'KeyP') { e.preventDefault(); togglePlay(); return; }
+      if (e.key === '?') { e.preventDefault(); toggleHelp(); return; }
+      if (e.code === 'Escape') {
+        if (helpOverlay.style.display === 'flex') { toggleHelp(); return; }
+        document.body.classList.remove('is-fullscreen');
+        scriptContainer.focus();
+        return;
+      }
+
+      if (['ArrowDown', 'ArrowUp', 'Space', 'ArrowRight', 'ArrowLeft', 'KeyR'].includes(e.code)) {
+        e.preventDefault();
+        let newIdx = state.currentElementIndex;
+        if (e.code === 'ArrowDown' || e.code === 'Space') {
+          for (let i = state.currentElementIndex + 1; i < state.elements.length; i++) {
+            if (state.elements[i].type === 'character') { newIdx = i; break; }
+          }
+          if (newIdx === state.currentElementIndex && e.code === 'Space') newIdx = state.elements.findIndex(el => el.type === 'character');
+        }
+        else if (e.code === 'ArrowUp') {
+          for (let i = state.currentElementIndex - 1; i >= 0; i--) {
+            if (state.elements[i].type === 'character') { newIdx = i; break; }
+          }
+        }
+        else if (e.code === 'ArrowRight') {
+          for (let i = state.currentElementIndex + 1; i < state.elements.length; i++) {
+            if (state.elements[i].type === 'character' && state.elements[i].text === state.selectedRole) { newIdx = i; break; }
+          }
+        }
+        else if (e.code === 'ArrowLeft') {
+          for (let i = state.currentElementIndex - 1; i >= 0; i--) {
+            if (state.elements[i].type === 'character' && state.elements[i].text === state.selectedRole) { newIdx = i; break; }
+          }
+        }
+        else if (e.code === 'KeyR') {
+          const first = state.elements.findIndex(el => el.type === 'character' && el.text === state.selectedRole);
+          if (first !== -1) newIdx = first;
+        }
+
+        if (newIdx !== state.currentElementIndex) {
+          state.currentElementIndex = newIdx;
+          state.lastSpokenBlockIndex = -1;
+          renderInterface();
+        }
+      }
+    });
+
+    document.getElementById('resetBtn').onclick = () => {
+      const currentNav = state.scenes.slice().reverse().find(s => s.elementIndex <= state.currentElementIndex);
+      if (currentNav) {
+        const firstCharIdx = state.elements.findIndex((el, idx) => idx >= currentNav.elementIndex && el.type === 'character');
+        state.currentElementIndex = firstCharIdx !== -1 ? firstCharIdx : currentNav.elementIndex;
+        state.lastSpokenBlockIndex = -1;
+        renderInterface(); scriptContainer.focus();
+      }
+    };
+    document.getElementById('prevSceneBtn').onclick = () => {
+      const currentNavIdx = state.scenes.slice().reverse().findIndex(s => s.elementIndex <= state.currentElementIndex);
+      const actualIdx = (state.scenes.length - 1) - currentNavIdx;
+      if (actualIdx > 0) {
+        const targetNav = state.scenes[actualIdx - 1];
+        const firstCharIdx = state.elements.findIndex((el, idx) => idx >= targetNav.elementIndex && el.type === 'character');
+        state.currentElementIndex = firstCharIdx !== -1 ? firstCharIdx : targetNav.elementIndex;
+        state.lastSpokenBlockIndex = -1;
+        renderInterface(); scriptContainer.focus();
+      }
+    };
+    document.getElementById('nextSceneBtn').onclick = () => {
+      const nextNav = state.scenes.find(s => s.elementIndex > state.currentElementIndex);
+      if (nextNav) {
+        const firstCharIdx = state.elements.findIndex((el, idx) => idx >= nextNav.elementIndex && el.type === 'character');
+        state.currentElementIndex = firstCharIdx !== -1 ? firstCharIdx : nextNav.elementIndex;
+        state.lastSpokenBlockIndex = -1;
+        renderInterface(); scriptContainer.focus();
+      }
+    };
+    document.getElementById('resetRoleBtn').onclick = () => {
+      const first = state.elements.findIndex(el => el.type === 'character' && el.text === state.selectedRole);
+      if (first !== -1) { state.currentElementIndex = first; state.lastSpokenBlockIndex = -1; renderInterface(); scriptContainer.focus(); }
+    };
+    sceneSelect.onchange = (e) => {
+      if (e.target.value !== "") {
+        const targetNav = state.scenes[parseInt(e.target.value)];
+        const firstCharIdx = state.elements.findIndex((el, idx) => idx >= targetNav.elementIndex && el.type === 'character');
+        state.currentElementIndex = firstCharIdx !== -1 ? firstCharIdx : targetNav.elementIndex;
+        state.lastSpokenBlockIndex = -1;
+        renderInterface(); scriptContainer.focus();
+      }
+    };
+    document.getElementById('importBtn').onclick = () => document.getElementById('fileInput').click();
+    document.getElementById('fileInput').onchange = async (e) => {
+      const res = await mammoth.convertToHtml({ arrayBuffer: await e.target.files[0].arrayBuffer() });
+      localStorage.setItem('savedScript', res.value);
+      parseScriptFromHtml(res.value);
+      state.currentElementIndex = state.elements.findIndex(el => el.type === 'character');
+      renderInterface();
+    };
+    roleSelect.onchange = (e) => {
+      state.selectedRole = e.target.value;
+      const first = state.elements.findIndex(el => el.type === 'character' && el.text === state.selectedRole);
+      if (first !== -1) state.currentElementIndex = first;
+      state.lastSpokenBlockIndex = -1;
+      renderInterface(true);
+      setTimeout(() => {
+        scriptContainer.focus({ preventScroll: true });
+        const target = document.getElementById(`block-${state.currentElementIndex}`);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
+    };
+    document.getElementById('zoomInBtn').onclick = () => { fontSize += 2; scriptContainer.style.fontSize = fontSize + 'px'; scriptContainer.focus(); };
+    document.getElementById('zoomOutBtn').onclick = () => { fontSize -= 2; scriptContainer.style.fontSize = fontSize + 'px'; scriptContainer.focus(); };
+    document.getElementById('fullscreenBtn').onclick = () => { document.body.classList.toggle('is-fullscreen'); scriptContainer.focus(); };
+    document.querySelectorAll('input[name="appMode"]').forEach(r => r.onchange = (e) => {
+      state.mode = e.target.value;
+      state.lastSpokenBlockIndex = -1;
+      renderInterface(); scriptContainer.focus();
+    });
+    document.getElementById('revealPassedCheck').onchange = (e) => { state.revealPassed = e.target.checked; renderInterface(); scriptContainer.focus(); };
+    playAutoBtn.onclick = togglePlay;
+    masterTtsBtn.onclick = toggleMasterTts;
+
+    window.onload = () => {
+      const saved = localStorage.getItem('savedScript');
+      if (saved) {
+        parseScriptFromHtml(saved);
+        state.currentElementIndex = state.elements.findIndex(el => el.type === 'character');
+        renderInterface();
+      }
+      loadVoices();
+      lucide.createIcons();
+      
+      // Enregistrement du Service Worker pour le mode hors-ligne
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      }
+    };
+  </script>
+<script type="module" src="/index.tsx"></script>
+</body>
+
+</html>
