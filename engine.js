@@ -186,14 +186,38 @@ export function setSelectedRole(role) {
 }
 
 /**
- * Switches the active role in place without moving the current playhead/scene,
- * refreshing playback/TTS if active on the focused block.
+ * Returns the index of the first spoken replica for the currently selected role,
+ * or -1 if no role is selected or the role has no spoken replica.
+ * @returns {number}
+ */
+export function getFirstRoleReplicaIndex() {
+  if (!state.selectedRole) return -1;
+  return state.elements.findIndex(
+    (el, idx) => el.type === 'character' && matchesSelectedRole(el) && hasSpokenText(idx)
+  );
+}
+
+/**
+ * Switches the active role. When a role is selected, moves the playhead and scrolls
+ * to that role's first spoken replica; when cleared, keeps the current position in place.
  */
 export function changeRole(role) {
   setSelectedRole(role);
   if (!state.selectedRole && state.mode === 'initials') {
     state.mode = 'learning';
   }
+
+  const firstRoleIdx = getFirstRoleReplicaIndex();
+  if (firstRoleIdx !== -1) {
+    clearPlaybackTimers();
+    cancelSpeech();
+    pendingTtsDelayMs = 0;
+    state.currentElementIndex = firstRoleIdx;
+    state.lastSpokenBlockIndex = -1;
+    hooks.onStateChange(false, false);
+    return;
+  }
+
   if (state.isPlaying || state.ttsEnabled) {
     clearPlaybackTimers();
     cancelSpeech();
@@ -1551,12 +1575,8 @@ export function parseScriptFromHtml(htmlContent) {
  * saved/selected role's first spoken replica when present.
  */
 export function getInitialFocusIndex() {
-  if (state.selectedRole) {
-    const roleIdx = state.elements.findIndex(
-      (el, idx) => el.type === 'character' && matchesSelectedRole(el) && hasSpokenText(idx)
-    );
-    if (roleIdx !== -1) return roleIdx;
-  }
+  const roleIdx = getFirstRoleReplicaIndex();
+  if (roleIdx !== -1) return roleIdx;
   const firstIdx = state.elements.findIndex(
     (el, idx) => el.type === 'character' && hasSpokenText(idx)
   );

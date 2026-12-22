@@ -1,4 +1,4 @@
-const CACHE_NAME = 'repeta-v1.17';
+const CACHE_NAME = 'repeta-v1.18';
 const ASSETS = [
   './',
   './index.html',
