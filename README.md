@@ -1,16 +1,32 @@
+# REPETA
 
+Application web gratuite et open source pour aider les comédiens à apprendre et répéter leurs textes de théâtre, sur ordinateur et smartphone.
 
-This contains everything you need to run your app locally.
+👉 **Utiliser l'application en ligne :** [https://gentlegut.github.io/repeta/](https://gentlegut.github.io/repeta/)
 
-View your app in AI Studio: https://ai.studio/apps/drive/1feV-shxxtNlaXvY5p8sxPhlPmunfHc8d
+---
 
-## Run Locally
+## Fonctionnalités principales
 
-**Prerequisites:**  Node.js
+- **Import Word (`.docx`)** directement dans le navigateur (aucun texte n'est envoyé sur un serveur).
+- **Sélection de votre rôle** (y compris chœurs, alias et groupes de personnages).
+- **Masquage progressif des répliques** (texte complet, initiales, masqué).
+- **Lecture audio intelligente (TTS)** avec gestion des temps de silence, des passages multilingues (`[en]...[/en]`, etc.) et **Avance rapide (Smart Jump)** entre vos répliques.
+- **Deux interfaces dédiées** : clavier/souris sur ordinateur (`index.html`) et tactile sur smartphone (`mobile.html`), installable en PWA (fonctionne hors ligne).
+- **Guide de formatage intégré** (voir aussi [REGLES_FORMATAGE.md](REGLES_FORMATAGE.md)).
 
+---
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Contact?
+
+Vos retours sont les bienvenus — que ce soit pour signaler un problème, proposer une amélioration ou simplement envoyer un mot d'encouragement :
+
+💬 **[Remplir le formulaire de contact](https://forms.gle/Hf7wrUgDNQi73CUA7)**
+
+Vous pouvez également ouvrir une *Issue* directement sur ce dépôt GitHub.
+
+---
+
+## Licence & Auteur
+
+Projet créé par **gentlegut**, distribué sous licence **MIT** (voir [LICENSE](LICENSE)).

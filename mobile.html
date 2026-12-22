@@ -1,0 +1,2329 @@
+<!-- REPETA (Mobile UI) | Author: gentlegut | License: MIT | https://github.com/gentlegut/repeta -->
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>REPETA — Apprentissage et répétition de textes théâtraux</title>
+
+  <!-- Meta Tags pour le partage et SEO -->
+  <meta name="author" content="gentlegut">
+  <meta name="description"
+    content="L'outil open source pour les comédiens : importez vos textes, cachez vos répliques et répétez avec une lecture vocale intelligente.">
+  <meta property="og:title" content="REPETA">
+  <meta property="og:description"
+    content="Apprenez et répétez vos textes de théâtre facilement sur ordinateur et smartphone.">
+  <meta property="og:url" content="https://gentlegut.github.io/repeta/">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#3b82f6">
+
+  <!-- Manifest pour l'installation en tant qu'App (PWA) -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3443/3443338.png">
+  <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/3443/3443338.png" type="image/png">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    #scriptContainer {
+      text-align: left !important;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      color: black;
+      transition: font-size 0.2s ease-out;
+    }
+
+    .didascalie-style {
+      color: #9ca3af !important;
+      font-style: italic;
+      font-weight: normal !important;
+      white-space: pre-line;
+    }
+
+    .replica-block {
+      border-left: 4px solid transparent;
+      padding-left: 32px;
+      /* 32px + 4px border = 36px left gap */
+      padding-right: 36px;
+      /* 36px right gap for action-zone */
+      margin-bottom: 1.5rem;
+      transition: all 0.2s ease;
+      width: 100%;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* No hover state on mobile to avoid selection delays */
+    .replica-block.is-focused {
+      border-left-color: #22c55e !important;
+    }
+
+    .replica-block.is-focused-play {
+      border-left-color: #f59e0b !important;
+      background-color: rgba(251, 191, 36, 0.03);
+    }
+
+    .action-zone {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 36px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 8px;
+    }
+
+    .action-button {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: all 0.2s ease;
+      cursor: pointer;
+      background: transparent !important;
+      position: relative;
+    }
+
+    .action-button.is-ghost {
+      opacity: 0.2;
+      color: #64748b;
+    }
+
+    .action-button.is-ghost:hover {
+      opacity: 0.6;
+    }
+
+    .action-button.is-muted {
+      opacity: 0.4;
+      color: #64748b;
+      cursor: default;
+    }
+
+    .action-button.is-muted::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 20px;
+      height: 2px;
+      background-color: #ef4444;
+      transform: translate(-50%, -50%) rotate(-45deg);
+      border-radius: 1px;
+      box-shadow: 0 0 2px rgba(255, 255, 255, 0.8);
+      z-index: 10;
+    }
+
+    .action-button.is-active-manual {
+      color: #3b82f6;
+      opacity: 1;
+    }
+
+    .action-button.is-active-play {
+      color: #f59e0b;
+      opacity: 1;
+    }
+
+    .role-highlight {
+      position: relative;
+      background-color: #fef9c3 !important;
+      border-radius: 0.25rem;
+      padding: 0 0.25rem;
+      display: inline-block;
+      color: black !important;
+    }
+
+    .hidden-text {
+      visibility: hidden;
+      user-select: none;
+    }
+
+    .initials-overlay {
+      position: absolute;
+      inset: 0;
+      padding: 0 0.25rem;
+      pointer-events: none;
+    }
+
+    .group:hover .hidden-text,
+    .group:active .hidden-text {
+      visibility: visible;
+      user-select: auto;
+    }
+
+    .group:hover .initials-overlay,
+    .group:active .initials-overlay {
+      visibility: hidden;
+    }
+
+    .force-visible {
+      visibility: visible !important;
+      user-select: auto !important;
+    }
+
+    .act-header {
+      width: 100%;
+      text-align: center;
+      font-size: 2.25rem;
+      font-weight: 900;
+      color: #1e3a8a;
+      margin-top: 4rem;
+      margin-bottom: 2rem;
+      padding-top: 2rem;
+      border-top: 4px double #e5e7eb;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .sticky-scene-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(4px);
+      padding: 10px 0;
+      width: 100%;
+    }
+
+    .scene-characters-list {
+      font-style: italic;
+      color: #6b7280;
+      font-size: 0.85em;
+      margin-top: -1rem;
+      margin-bottom: 2rem;
+      text-transform: uppercase;
+      font-weight: 400;
+    }
+
+    .event-banner {
+      width: 100%;
+      margin: 0.75rem 0;
+      padding: 0.5rem 0.75rem;
+      background-color: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      color: #4c1d95;
+      font-size: 0.85em;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    .free-block-banner {
+      width: 100%;
+      margin: 0.75rem 0;
+      border: 1px solid #ddd6fe;
+      border-radius: 0.375rem;
+      overflow: hidden;
+      text-align: left;
+    }
+
+    .free-block-header {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      background-color: #f5f3ff;
+      color: #4c1d95;
+      font-size: 0.85em;
+      font-weight: 400;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .free-block-header.is-collapsible {
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.15s ease;
+    }
+
+    .free-block-header.is-collapsible:active {
+      background-color: #ede9fe;
+    }
+
+    .free-block-toggle-icon {
+      flex-shrink: 0;
+      width: 1em;
+      height: 1em;
+      margin-top: 0.25em;
+      color: #6d28d9;
+      transition: transform 0.2s ease;
+    }
+
+    .free-block-header[aria-expanded="true"] .free-block-toggle-icon {
+      transform: rotate(180deg);
+    }
+
+    .free-block-body {
+      padding: 0.625rem 0.75rem;
+      background-color: #f5f3ff;
+      border-top: 1px solid #ddd6fe;
+      color: #334155;
+      font-size: 0.85em;
+      font-weight: 400;
+    }
+
+    .free-block-body[hidden] {
+      display: none !important;
+    }
+
+    .free-block-content {
+      flex: 1 1 auto;
+      min-width: 0;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .free-block-content> :first-child {
+      margin-top: 0;
+    }
+
+    .free-block-content> :last-child {
+      margin-bottom: 0;
+    }
+
+    .free-block-content p {
+      margin: 0.35em 0;
+    }
+
+    .free-block-content ul {
+      list-style: disc;
+      padding-left: 1.35em;
+      margin: 0.35em 0;
+    }
+
+    .free-block-content ol {
+      list-style: decimal;
+      padding-left: 1.35em;
+      margin: 0.35em 0;
+    }
+
+    .free-block-content li {
+      margin: 0.15em 0;
+    }
+
+    .free-block-content strong,
+    .free-block-content b {
+      font-weight: 700;
+    }
+
+    .free-block-content em,
+    .free-block-content i {
+      font-style: italic;
+    }
+
+    .free-block-content h1,
+    .free-block-content h2,
+    .free-block-content h3,
+    .free-block-content h4,
+    .free-block-content h5,
+    .free-block-content h6 {
+      font-weight: 700;
+      margin: 0.45em 0 0.2em;
+    }
+
+    .free-block-content blockquote {
+      border-left: 3px solid #c4b5fd;
+      padding-left: 0.65rem;
+      margin: 0.45em 0;
+      opacity: 0.9;
+    }
+
+    .free-block-content hr {
+      border: 0;
+      border-top: 1px solid #cbd5e1;
+      margin: 0.6em 0;
+    }
+
+    .section-intro-block {
+      width: 100%;
+      margin-top: 0;
+      margin-bottom: 0.25rem;
+    }
+
+    .act-header+.section-intro-block {
+      margin-top: -1.25rem;
+    }
+
+    .scene-header+.section-intro-block {
+      margin-top: -1rem;
+    }
+
+    .scene-characters-list+.section-intro-block {
+      margin-top: -1.5rem;
+    }
+
+    .section-intro-block+.section-intro-block {
+      margin-top: 0.5rem;
+    }
+
+    .section-intro-block+.replica-block {
+      margin-top: 1.75rem;
+    }
+
+    body.is-fullscreen #toolbar {
+      display: none;
+    }
+
+    /* Animations */
+    @keyframes pulse-ring-amber {
+      0% {
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.6);
+      }
+
+      70% {
+        box-shadow: 0 0 0 12px rgba(245, 158, 11, 0);
+      }
+
+      100% {
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+      }
+    }
+
+    .pulse-heavy-btn {
+      animation: pulse-ring-amber 1.5s infinite ease-out;
+    }
+
+    @keyframes pulse-simple {
+      0% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.2);
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    .pulse-icon-only {
+      animation: pulse-simple 1.5s infinite ease-in-out;
+    }
+
+    .pulse-next-arrow {
+      animation: pulse-simple 1.2s infinite ease-in-out;
+      color: #f59e0b;
+      margin-top: 4px;
+    }
+
+    .silence-timer-inline {
+      width: 24px;
+      height: 24px;
+    }
+
+    .silence-ring {
+      fill: none;
+      stroke: #f1f5f9;
+      stroke-width: 3;
+    }
+
+    .silence-progress {
+      fill: none;
+      stroke: #f59e0b;
+      stroke-width: 3;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    .scene-select-wrapper {
+      max-width: 200px;
+      min-width: 140px;
+      display: flex;
+      align-items: center;
+      background: #f3f4f6;
+      border-radius: 4px;
+      padding: 0 4px;
+      overflow: hidden;
+      flex: 1 1 auto;
+    }
+
+    #sceneSelect {
+      width: 100%;
+      background: transparent;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      color: #111827;
+      cursor: pointer;
+      padding: 8px 4px;
+      outline: none;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow: hidden;
+      appearance: none;
+    }
+
+    #sceneSelect:hover {
+      background: #e5e7eb;
+    }
+
+    /* --- GUIDE MODAL STYLES --- */
+    #guideOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(4px);
+      z-index: 2100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    /* --- HELP MODAL STYLES --- */
+    #helpOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .help-card {
+      background: white;
+      border-radius: 24px;
+      border: 1px solid #f1f5f9;
+      width: 100%;
+      max-width: 380px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+      position: relative;
+    }
+
+    .shortcut-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 8px;
+      margin: 24px 0;
+      max-width: 280px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .kbd-key {
+      background: #fafafa;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      font-size: 9px;
+      font-weight: 500;
+      color: #1f2937;
+      text-align: center;
+      transition: all 0.1s;
+    }
+
+    .kbd-key i {
+      margin-bottom: 2px;
+      color: #4b5563;
+      width: 14px;
+      height: 14px;
+    }
+
+    .kbd-key.wide {
+      grid-column: span 3;
+      flex-direction: row;
+      gap: 8px;
+      background: #ffffff;
+    }
+
+    .key-label {
+      font-size: 8px;
+      text-transform: uppercase;
+      color: #9ca3af;
+      margin-top: 1px;
+      letter-spacing: 0.02em;
+    }
+
+    .key-info-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .kbd-minimal {
+      min-width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 11px;
+      background: #f8fafc;
+      color: #475569;
+    }
+
+    /* --- ONBOARDING STYLES --- */
+    .onboarding-container {
+      max-width: 440px;
+      margin: 80px auto;
+      text-align: left;
+    }
+
+    .onboarding-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 2.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .onboarding-section {
+      margin-bottom: 2rem;
+    }
+
+    .onboarding-section h3 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #1e293b;
+      margin-bottom: 0.4rem;
+    }
+
+    .onboarding-section p {
+      font-size: 0.85rem;
+      color: #64748b;
+      line-height: 1.6;
+    }
+
+    .onboarding-shortcut-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    /* --- SETTINGS POPOVER --- */
+    #settingsPopover {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      margin-top: 8px;
+      width: 240px;
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      padding: 16px;
+      z-index: 100;
+      display: none;
+      user-select: none;
+    }
+
+    .settings-label {
+      font-size: 11px;
+      color: #64748b;
+      line-height: 1.4;
+      margin-bottom: 12px;
+      pointer-events: none;
+    }
+
+    .slider-container {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .slider-symbol {
+      font-size: 12px;
+      font-weight: 900;
+      color: #cbd5e1;
+      pointer-events: none;
+    }
+
+    input[type=range] {
+      width: 100%;
+      height: 4px;
+      background: #f1f5f9;
+      border-radius: 2px;
+      appearance: none;
+      cursor: pointer;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      background: #3b82f6;
+      border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    #recenterBtn {
+      position: fixed;
+      right: 20px;
+      bottom: 110px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #22c55e;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(20px);
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 45;
+      border: none;
+      cursor: pointer;
+    }
+
+    #recenterBtn.is-yellow {
+      background-color: #f59e0b;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+    }
+
+    #recenterBtn.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    #recenterBtn:hover {
+      filter: brightness(1.1);
+    }
+  </style>
+</head>
+
+<body class="bg-white h-[100dvh] w-screen overflow-hidden flex flex-col">
+
+  <!-- Top Header (Minimal) -->
+  <header id="mobileTopBar"
+    class="bg-white border-b shadow-sm sticky top-0 z-50 flex items-center justify-between px-2 py-2 h-[60px] gap-1.5 overflow-hidden">
+    <div class="flex items-center gap-1 flex-1 min-w-0">
+      <div id="roleGroup"
+        class="flex items-center hidden relative bg-gray-100 rounded-lg px-2 py-1 h-10 border border-gray-200 flex-1 min-w-0">
+        <select id="roleSelect"
+          class="bg-transparent border-none focus:ring-0 text-xs font-bold text-gray-800 outline-none w-full min-w-0 appearance-none cursor-pointer truncate"></select>
+        <span id="roleCounter" class="text-[9px] font-bold text-gray-500 ml-1 tabular-nums flex-shrink-0">0/0</span>
+        <div id="roleProgressBar"
+          class="absolute bottom-0 left-0 h-1 bg-green-500 rounded-b-lg transition-all duration-300" style="width: 0%">
+        </div>
+      </div>
+      <button id="resetRoleBtn"
+        class="hidden flex-shrink-0 flex items-center justify-center text-green-600 hover:text-green-700 w-9 h-9 bg-gray-50 rounded-lg border border-gray-200"
+        title="Début rôle">
+        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-1 flex-1 min-w-0 justify-end">
+      <div id="sceneNav" class="flex items-center gap-1 flex-1 min-w-0">
+        <div class="flex items-center bg-gray-100 rounded-lg px-2 py-1 h-10 border border-gray-200 flex-1 min-w-0">
+          <select id="sceneSelect"
+            class="bg-transparent border-none focus:ring-0 text-xs font-bold text-gray-800 outline-none w-full min-w-0 appearance-none cursor-pointer truncate"></select>
+        </div>
+        <button id="resetBtn"
+          class="flex-shrink-0 flex items-center justify-center text-gray-500 hover:text-black w-9 h-9 bg-gray-50 rounded-lg border border-gray-200"
+          title="Début scène">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <button id="mobileMenuBtn"
+        class="flex-shrink-0 text-gray-700 hover:text-black p-1 w-9 h-10 flex items-center justify-center">
+        <i data-lucide="menu" class="w-6 h-6"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Menu Overlay -->
+  <div id="mobileMenuOverlay"
+    class="fixed inset-0 bg-black/40 z-[100] hidden backdrop-blur-sm transition-opacity flex items-end justify-center">
+    <div id="mobileMenuPanel"
+      class="w-full max-w-md bg-white rounded-t-3xl shadow-2xl flex flex-col transform translate-y-full transition-transform duration-300 pb-safe">
+
+      <!-- Header / Drag Handle -->
+      <div class="relative pt-4 pb-3 flex justify-center items-center border-b border-gray-100">
+        <div class="absolute top-2 w-12 h-1 bg-gray-300 rounded-full"></div>
+        <h2 class="font-bold text-lg text-gray-800 mt-2">Réglages</h2>
+        <div class="absolute right-4 top-4 flex items-center gap-2">
+          <button id="helpBtn" class="text-gray-400 hover:text-gray-800 p-1"><i data-lucide="help-circle"
+              class="w-6 h-6"></i></button>
+          <button id="closeMenuBtn" class="text-gray-400 hover:text-gray-800 p-1 bg-gray-100 rounded-full"><i
+              data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+      </div>
+
+      <div class="p-5 flex flex-col gap-5 overflow-y-auto max-h-[80dvh]">
+
+        <!-- Affichage / Outils -->
+        <div class="bg-gray-50 rounded-2xl p-2 flex items-center justify-between shadow-inner border border-gray-100">
+          <!-- Zoom -->
+          <div class="flex items-center gap-1 bg-white rounded-xl shadow-sm p-1 border border-gray-100">
+            <button id="zoomOutBtn" title="Réduire la taille du texte"
+              class="w-10 h-10 flex items-center justify-center rounded-lg text-gray-700 hover:bg-gray-50 font-bold text-lg">A-</button>
+            <div class="w-px h-6 bg-gray-200"></div>
+            <button id="zoomResetBtn" title="Réinitialiser la taille du texte (18px)"
+              class="w-9 h-10 flex items-center justify-center rounded-lg text-gray-400 font-bold text-base transition-colors">A</button>
+            <div class="w-px h-6 bg-gray-200"></div>
+            <button id="zoomInBtn" title="Agrandir la taille du texte"
+              class="w-10 h-10 flex items-center justify-center rounded-lg text-gray-700 hover:bg-gray-50 font-bold text-lg">A+</button>
+          </div>
+
+          <!-- Révéler répliques passées -->
+          <div class="flex items-center gap-3">
+            <span class="text-[12px] font-semibold text-black leading-tight max-w-[60px]">révélation progressive</span>
+            <label class="relative inline-flex items-center cursor-pointer mr-2">
+              <input type="checkbox" id="revealPassedCheck" class="sr-only peer">
+              <div
+                class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600">
+              </div>
+            </label>
+          </div>
+
+          <!-- Fullscreen -->
+
+        </div>
+
+        <!-- Lecture Vocale -->
+        <div class="space-y-4">
+          <!-- Sélecteur de Voix -->
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+              <i data-lucide="mic" class="w-5 h-5 text-gray-400"></i>
+            </div>
+            <select id="voiceSelect"
+              class="w-full bg-white border border-gray-200 rounded-xl pl-12 pr-10 py-3.5 text-sm font-semibold text-gray-700 focus:ring-2 focus:ring-blue-500 appearance-none shadow-sm hidden"></select>
+            <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+              <i data-lucide="chevron-down" class="w-5 h-5 text-gray-400"></i>
+            </div>
+          </div>
+
+          <!-- Slider Temps de Pause -->
+          <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex flex-col gap-4">
+            <div class="flex justify-between items-center">
+              <p class="text-xs text-gray-500 font-semibold text-center leading-relaxed">temps de pause pendant lecture
+                des répliques cachées</p>
+
+              <span id="silenceValueDisplay"
+                class="text-blue-600 bg-blue-50 px-3 py-1 rounded-full text-xs font-bold shadow-sm border border-blue-100">x1.0</span>
+
+            </div>
+            <input type="range" id="silenceSlider" min="0.5" max="2.5" step="0.1" value="1"
+              class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+          </div>
+
+          <!-- Avance rapide (Smart Jump) -->
+          <label for="smartSkipCheck"
+            class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex items-center justify-between gap-3 cursor-pointer">
+            <div class="flex flex-col">
+              <span class="text-xs font-bold text-gray-800">Avance rapide (Smart Jump)</span>
+              <span class="text-[11px] text-gray-500 leading-snug">En mode Play, réduire l'écoute entre mes
+                répliques</span>
+            </div>
+            <div class="relative inline-flex items-center flex-shrink-0">
+              <input type="checkbox" id="smartSkipCheck" class="sr-only peer">
+              <div
+                class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600">
+              </div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Import -->
+        <button id="importBtn"
+          class="w-full flex items-center justify-center gap-3 px-4 py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-lg shadow-blue-600/30 transition-transform active:scale-95 text-lg mt-2">
+          <i data-lucide="upload" class="w-6 h-6"></i> Importer un DOCX
+        </button>
+        <button id="guideBtnSettings"
+          class="w-full flex items-center justify-center gap-2 py-3 bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold rounded-xl border border-blue-200/60 transition-transform active:scale-95 text-xs">
+          <i data-lucide="file-text" class="w-4 h-4"></i> Règles de formatage du document
+        </button>
+        <input type="file" id="fileInput" class="hidden" accept=".docx">
+
+        <div class="pt-4 mt-2 border-t border-gray-200/80 text-center space-y-1.5 text-xs text-gray-400">
+          <p>REPETA · par <strong class="font-semibold text-gray-500">gentlegut</strong> · Open Source (MIT)</p>
+          <div class="flex items-center justify-center gap-4">
+            <a href="https://github.com/gentlegut/repeta" target="_blank" rel="noopener noreferrer"
+              class="py-1 text-gray-500 active:text-blue-600 underline underline-offset-2">GitHub</a>
+            <span aria-hidden="true">·</span>
+            <a href="https://forms.gle/Hf7wrUgDNQi73CUA7" target="_blank" rel="noopener noreferrer"
+              class="py-1 text-gray-500 active:text-blue-600 underline underline-offset-2">Suggestions, bug ou autre</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Action Bar -->
+  <nav id="mobileBottomBar"
+    class="fixed bottom-0 left-0 w-full bg-white/95 backdrop-blur-lg border-t border-gray-200 shadow-[0_-10px_30px_rgba(0,0,0,0.1)] z-40 px-4 py-2 pb-safe flex justify-between items-center h-[88px]">
+
+    <button id="prevSceneBtn"
+      class="flex flex-col items-center justify-center w-14 h-14 rounded-full text-gray-500 hover:bg-gray-100 active:bg-gray-200 transition-colors">
+      <i data-lucide="skip-back" class="w-7 h-7"></i>
+      <span class="text-[9px] font-bold uppercase mt-1">Sc. préc</span>
+    </button>
+
+    <button id="masterTtsBtn"
+      class="flex flex-col items-center justify-center w-14 h-14 rounded-full text-gray-400 hover:bg-gray-100 active:bg-gray-200 transition-colors relative">
+      <i id="masterTtsIcon" data-lucide="volume-2" class="w-7 h-7"></i>
+      <span class="text-[9px] font-bold uppercase mt-1">Écouter</span>
+    </button>
+
+    <div class="flex justify-center items-center">
+      <div id="playAutoBtn"
+        class="cursor-pointer flex items-center justify-center w-16 h-16 bg-blue-700 rounded-full text-white shadow-[0_8px_20px_rgba(29,78,216,0.4)] active:scale-95 transition-transform">
+        <i id="playIcon" data-lucide="play" class="w-8 h-8 ml-1"></i>
+      </div>
+      <div id="playText" class="hidden">AutoPlay</div>
+    </div>
+
+    <button id="toggleModeBtn"
+      class="flex flex-col items-center justify-center w-14 h-14 rounded-full text-blue-600 hover:bg-blue-50 active:bg-blue-100 transition-colors">
+      <i id="modeIcon" data-lucide="eye-off" class="w-7 h-7"></i>
+      <span id="modeText" class="text-[9px] font-bold uppercase mt-1">Caché</span>
+    </button>
+
+    <button id="nextSceneBtn"
+      class="flex flex-col items-center justify-center w-14 h-14 rounded-full text-gray-500 hover:bg-gray-100 active:bg-gray-200 transition-colors">
+      <i data-lucide="skip-forward" class="w-7 h-7"></i>
+      <span class="text-[9px] font-bold uppercase mt-1">Sc. suiv</span>
+    </button>
+
+  </nav>
+
+  <div id="swipeHintToast"
+    class="fixed bottom-[100px] left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden bg-slate-900/90 text-white text-xs font-semibold px-3.5 py-2 rounded-full shadow-lg whitespace-nowrap">
+    ‹ Swipez pour changer de réplique ›
+  </div>
+
+
+  <main id="content" class="flex-1 overflow-y-auto px-4 pt-4 pb-[120px] relative w-full overflow-x-hidden">
+    <button id="recenterBtn" title="Recentrer sur le focus">
+      <i id="recenterArrowUp" data-lucide="arrow-up" class="w-6 h-6 hidden"></i>
+      <i id="recenterArrowDown" data-lucide="arrow-down" class="w-6 h-6 hidden"></i>
+    </button>
+    <div id="scriptContainer" tabindex="0" class="w-full outline-none">
+      <div class="onboarding-container">
+        <h1 class="onboarding-title">Pour commencer</h1>
+
+        <div class="onboarding-section">
+          <h3>1. Importez votre texte</h3>
+          <p class="mb-4">Sélectionnez et chargez votre fichier Word (.docx) pour commencer la répétition :</p>
+          <div class="flex flex-col gap-3">
+            <button id="importBtnOnboarding"
+              class="flex items-center justify-center gap-2 px-5 py-3 w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold rounded-xl shadow-md hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5 cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4"></i> Charger un fichier DOCX
+            </button>
+            <button id="guideBtnOnboarding"
+              class="flex items-center justify-center gap-2 py-3 bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold rounded-xl border border-blue-200/60 transition-transform active:scale-95 text-xs cursor-pointer">
+              <i data-lucide="file-text" class="w-4 h-4"></i> Règles de formatage du document
+            </button>
+          </div>
+        </div>
+
+        <div class="onboarding-section">
+          <h3>2. Choisissez votre rôle</h3>
+          <p>Sélectionnez votre personnage dans le menu déroulant</p>
+        </div>
+
+        <div class="onboarding-section">
+          <h3>3. Répétez à votre manière</h3>
+          <p>Masquez des répliques, écoutez les dialogues en audio, révélez progressivement le texte et adaptez la
+            répétition à votre méthode de travail.</p>
+        </div>
+
+        <footer class="mt-6 pt-4 border-t border-gray-100 text-center space-y-1.5 text-xs text-gray-400">
+          <p>REPETA · par <strong class="font-semibold text-gray-500">gentlegut</strong> · Open Source (MIT)</p>
+          <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <a href="https://github.com/gentlegut/repeta" target="_blank" rel="noopener noreferrer"
+              class="py-1 text-gray-500 active:text-blue-600 underline underline-offset-2">Code source (GitHub)</a>
+            <span aria-hidden="true">·</span>
+            <a href="https://forms.gle/Hf7wrUgDNQi73CUA7" target="_blank" rel="noopener noreferrer"
+              class="py-1 text-gray-500 active:text-blue-600 underline underline-offset-2">Un bug, une idée ou un mot
+              sympa ?</a>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </main>
+
+  <!-- --- OVERLAY GUIDE DE FORMATAGE --- -->
+  <div id="guideOverlay">
+    <div
+      class="bg-white rounded-3xl shadow-2xl w-full max-w-sm max-h-[85vh] flex flex-col overflow-hidden border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
+
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 flex-shrink-0">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+            <i data-lucide="file-text" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-gray-800 leading-tight">Formatage du document Word</h2>
+            <p class="text-[10px] text-gray-500 font-medium leading-tight">Règles d'interprétation simple</p>
+          </div>
+        </div>
+        <button id="closeGuideBtn"
+          class="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Scrollable Content -->
+      <div class="p-5 overflow-y-auto space-y-4 text-xs leading-relaxed text-gray-600">
+
+        <!-- Rules -->
+        <div class="space-y-3">
+
+          <div class="flex gap-2.5 items-start">
+            <span
+              class="flex-shrink-0 w-5 h-5 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] font-bold mt-0.5">1</span>
+            <div>
+              <h4 class="font-bold text-gray-800 text-[11px] uppercase tracking-wider">Titre de la Pièce</h4>
+              <p class="text-[11px] text-gray-500 mt-0.5">
+                Tout texte écrit au tout début du fichier, avant la description des scènes ou des actes, est sélectionné
+                comme Titre.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex gap-2.5 items-start">
+            <span
+              class="flex-shrink-0 w-5 h-5 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] font-bold mt-0.5">2</span>
+            <div>
+              <h4 class="font-bold text-gray-800 text-[11px] uppercase tracking-wider">Actes & Scènes</h4>
+              <p class="text-[11px] text-gray-500 mt-0.5">
+                Utilisez <code class="px-1 py-0.5 bg-gray-100 text-red-600 font-mono rounded text-[10px]">#</code> pour
+                un Acte et <code class="px-1 py-0.5 bg-gray-100 text-red-600 font-mono rounded text-[10px]">##</code>
+                pour une Scène, devant votre titre. Ajoutez un retour à la ligne (<kbd
+                  class="px-1 py-0.5 bg-gray-100 text-gray-700 font-mono rounded text-[10px]">Shift+Entrée</kbd>) dans
+                le même bloc pour un sous-titre affiché uniquement dans le texte.
+              </p>
+              <div class="bg-gray-50 rounded-lg p-2 font-mono text-[9px] text-gray-500 mt-1 border border-gray-100">
+                # Acte I<br>
+                ## Scène 1<br>
+                <span class="text-gray-400">(Shift+Entrée) L'audition</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex gap-2.5 items-start">
+            <span
+              class="flex-shrink-0 w-5 h-5 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] font-bold mt-0.5">3</span>
+            <div>
+              <h4 class="font-bold text-gray-800 text-[11px] uppercase tracking-wider">Nom du Personnage</h4>
+              <p class="text-[11px] text-gray-500 mt-0.5">
+                Le nom du personnage (ou des personnages en chœur reliés par <code
+                  class="px-1 py-0.5 bg-gray-100 text-red-600 font-mono rounded text-[10px]">+</code>) doit être écrit
+                en <strong>MAJUSCULES et en GRAS</strong>. Utilisez <code
+                  class="px-1 py-0.5 bg-gray-100 text-red-600 font-mono rounded text-[10px]">[=RÔLE]</code> pour
+                afficher un alias (ou un groupe) sans créer de nouveau rôle. Les indications (ex: <i>à Sarah</i>) sur
+                la même ligne doivent contenir des minuscules ou être en italique.
+              </p>
+              <div
+                class="bg-gray-50 rounded-lg p-2 font-mono text-[9px] text-gray-500 mt-1 border border-gray-100 text-left">
+                <strong>ABRAHAM</strong> à Sarah<br>
+                <strong>ALICE + BOB</strong><br>
+                <strong>L'INCONNU</strong> [=BOB] + <strong>ALICE</strong><br>
+                <strong>LA FRATERIE</strong> [=ALICE + BOB]
+              </div>
+            </div>
+          </div>
+
+          <div class="flex gap-2.5 items-start">
+            <span
+              class="flex-shrink-0 w-5 h-5 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] font-bold mt-0.5">4</span>
+            <div>
+              <h4 class="font-bold text-gray-800 text-[11px] uppercase tracking-wider">Didascalies</h4>
+              <p class="text-[11px] text-gray-500 mt-0.5">
+                Tout texte formaté en <strong><em>italique</em></strong> (ligne seule ou au sein d'une réplique) est
+                interprété comme didascalie (exclu de l'audio).
+              </p>
+              <div
+                class="bg-gray-50 rounded-lg p-2 font-mono text-[9px] text-gray-500 mt-1 border border-gray-100 text-left">
+                <em>Un appartement en désordre.</em>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex gap-2.5 items-start">
+            <span
+              class="flex-shrink-0 w-5 h-5 rounded-full bg-violet-50 text-violet-700 flex items-center justify-center text-[10px] font-bold mt-0.5">5</span>
+            <div>
+              <h4 class="font-bold text-gray-800 text-[11px] uppercase tracking-wider">Événements & Blocs libres</h4>
+              <p class="text-[11px] text-gray-500 mt-0.5">
+                Préfixez une ligne par <code
+                  class="px-1 py-0.5 bg-gray-100 text-violet-700 font-mono rounded text-[10px]">@</code> pour un bandeau
+                mauve sur 1 ligne (ex. <code class="font-mono text-[10px]">@NOIR</code>). Encadrez un passage par <code
+                  class="px-1 py-0.5 bg-gray-100 text-violet-700 font-mono rounded text-[10px]">@@ ... @@</code> pour
+                l'isoler brut (gras, italique, listes, majuscules…) hors audio, hors rôles et hors navigation. Ajoutez
+                <code class="px-1 py-0.5 bg-gray-100 text-violet-700 font-mono rounded text-[10px]">---</code> (ou une
+                ligne Word) : le dessus reste visible (ou <em>Note</em> si vide) et le dessous se déplie au tap.
+              </p>
+              <div
+                class="bg-violet-50/60 rounded-lg p-2 font-mono text-[9px] text-violet-900 mt-1 border border-violet-100 text-left space-y-0.5">
+                <div>@COUP DE VENT</div>
+                <div class="pt-0.5">@@ Note de mise en scène</div>
+                <div>---</div>
+                <div>- <strong>LUMIÈRE</strong> bleutée sur la falaise</div>
+                <div>@@</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex gap-2.5 items-start">
+            <span
+              class="flex-shrink-0 w-5 h-5 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] font-bold mt-0.5">6</span>
+            <div>
+              <h4 class="font-bold text-gray-800 text-[11px] uppercase tracking-wider">Lecture à voix haute de passages
+                dans une autre langue</h4>
+              <p class="text-[11px] text-gray-500 mt-0.5">
+                Ces balises font passer la voix à une autre langue (<code
+                  class="px-1 py-0.5 bg-gray-100 text-red-600 font-mono rounded text-[10px]">[en]…[/en]</code>, <code
+                  class="px-1 py-0.5 bg-gray-100 text-red-600 font-mono rounded text-[10px]">[es]…[/es]</code>, …).
+                Invisibles à l'écran, elles ne s'utilisent que dans les répliques, à la suite d'un nom de personnage ;
+                (elles sont superflues dans les titres, didascalies, événements et blocs libres.)
+              </p>
+              <div
+                class="bg-gray-50 rounded-lg p-2 font-mono text-[9px] text-gray-500 mt-1 border border-gray-100 text-left space-y-1">
+                <div>Je lui ai répondu [en]I don't care[/en] en partant.</div>
+                <div>[en]Good morning! Are you ready to begin?[/en]</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Example Text Block -->
+        <div
+          class="bg-slate-900 text-slate-300 rounded-xl p-3.5 font-mono text-[11px] space-y-1 my-2 border border-slate-800 relative">
+          <span class="absolute top-2 right-3 text-[8px] text-slate-500 font-bold uppercase tracking-wider">Exemple
+            .docx</span>
+          <p class="text-blue-400 font-bold">Le Crissement des Variations Modales</p>
+          <p class="text-slate-500 text-[10px]">Un drame de Clodia Metella</p>
+          <div class="h-1"></div>
+          <p class="text-rose-400"># Acte I</p>
+          <p class="text-rose-400">## Scène I</p>
+          <p class="text-slate-400 italic font-sans text-[10.5px]">Au bord d’une falaise, deux personnages sur la
+            pointes des pieds</p>
+          <div class="h-1 bg-slate-800/20 my-1"></div>
+          <p class="text-emerald-400 font-bold">LUX</p>
+          <p class="text-slate-200">Je regrette, c’est pas parce que tu as réussi à sortir de la Backroom 331 que je
+            suis obligée de t’applaudir.</p>
+          <p class="text-slate-400 italic font-sans text-[10.5px]">Face au vent, elle montre les dents</p>
+          <p class="text-slate-200">nais che t’accorde quand nêne que tu as réussi à ne has hleurer…</p>
+          <div class="h-1"></div>
+          <p class="text-emerald-400 font-bold">ALICAE</p>
+          <p class="text-slate-200">En tous cas j’ai rencontré des murs, des plinthe, et des angles très interressants…
+          </p>
+          <div class="h-1"></div>
+          <p class="text-emerald-400 font-bold">LUX</p>
+          <p class="text-slate-200">Nerci hour la hrécision !</p>
+          <p class="text-slate-400 italic font-sans text-[10.5px]">Elle s’étire les lèvres, souffle</p>
+          <p class="text-slate-200">J’imagine que ce sont tes vrais amis maintenant.</p>
+          <div class="h-1 bg-slate-800/20 my-1"></div>
+          <p class="text-rose-400">## Scène II</p>
+          <p class="text-slate-400 italic font-sans text-[10.5px]">nuit</p>
+          <p class="text-violet-400 font-semibold">@COUP DE VENT</p>
+          <div class="h-1"></div>
+          <p class="text-emerald-400 font-bold">PETRUZIO</p>
+          <p class="text-slate-200">ohé !! c’est bon je peux venir maintenant ?</p>
+          <div class="h-1"></div>
+          <p class="text-emerald-400 font-bold">ALCAE</p>
+          <p class="text-slate-400 italic font-sans text-[10.5px]">elle crie</p>
+          <p class="text-slate-200">Pas encooooore ! Mais on a presque finiiiii.</p>
+          <div class="h-1"></div>
+          <p class="text-emerald-400 font-bold">UNE INCONNUE <span class="font-normal text-emerald-300/80">[=EVE]</span>
+          </p>
+          <p class="text-slate-200">excusez moi !? Je cherche le bord de la falaise...</p>
+          <div class="h-1"></div>
+          <p class="text-emerald-400 font-bold">ENSEMBLE <span class="font-normal text-emerald-300/80">[=LUX + ALICAE +
+              PETRUZIO]</span></p>
+          <p class="text-slate-200">Le bord en bas ou le bord en haut?</p>
+          <div class="h-1"></div>
+          <div class="border-l-2 border-violet-500/60 pl-2 space-y-0.5 text-violet-300">
+            <p class="font-semibold text-violet-400">@@ Note de mise en scène</p>
+            <p class="text-violet-400/70">---</p>
+            <p>- <strong>LUMIÈRE</strong> bleutée sur la falaise</p>
+            <p>- <em>Marquer une pause</em> avant le cri final.</p>
+            <p class="font-semibold text-violet-400">@@</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Footer action -->
+      <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-end flex-shrink-0">
+        <button id="guideCloseBtnBottom"
+          class="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold rounded-lg transition-transform active:scale-95 shadow-md shadow-blue-500/20 cursor-pointer">
+          J'ai compris
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- --- OVERLAY D'AIDE --- -->
+  <div id="helpOverlay">
+    <div
+      class="help-card bg-white rounded-3xl shadow-2xl w-full max-w-sm max-h-[85vh] flex flex-col overflow-hidden border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
+
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 flex-shrink-0">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600">
+            <i data-lucide="help-circle" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-gray-800 leading-tight">Guide d'utilisation</h2>
+            <p class="text-[10px] text-gray-500 font-medium leading-tight">Répéter en toute fluidité</p>
+          </div>
+        </div>
+        <button id="closeHelpBtn"
+          class="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Scrollable Content -->
+      <div class="p-5 overflow-y-auto space-y-5 text-xs text-slate-600">
+
+        <!-- Section Swipes -->
+        <div class="space-y-3">
+          <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Navigation Gestuelle</h3>
+
+          <div class="grid grid-cols-2 gap-3">
+            <!-- Swipe Horizontal -->
+            <div
+              class="bg-blue-50/50 border border-blue-100/60 rounded-2xl p-3 flex flex-col items-center justify-center text-center space-y-1.5 shadow-sm">
+              <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+              </div>
+              <span
+                class="text-[9px] font-bold bg-blue-600 text-white px-2 py-0.5 rounded-full uppercase tracking-wider">Swipe</span>
+              <p class="text-[10.5px] font-semibold text-slate-800 leading-tight">Gauche / Droite</p>
+              <p class="text-[10px] text-slate-500 leading-normal">Votre réplique préc / suiv<br><span
+                  class="text-[9px] font-medium text-blue-700 opacity-85">(ou de la scène si aucun rôle)</span></p>
+            </div>
+
+            <!-- Scroll Vertical -->
+            <div
+              class="bg-emerald-50/50 border border-emerald-100/60 rounded-2xl p-3 flex flex-col items-center justify-center text-center space-y-1.5 shadow-sm">
+              <div class="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
+                <i data-lucide="arrow-up-down" class="w-4 h-4"></i>
+              </div>
+              <span
+                class="text-[9px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-full uppercase tracking-wider">Scroll</span>
+              <p class="text-[10.5px] font-semibold text-slate-800 leading-tight">Haut / Bas</p>
+              <p class="text-[10px] text-slate-500 leading-normal">Défilement libre<br><span
+                  class="text-[9px] font-medium text-emerald-700 opacity-85">(dans tous les modes)</span></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section Actions / Contrôles -->
+        <div class="space-y-3.5 border-t pt-4">
+          <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Contrôles essentiels</h3>
+
+          <!-- Tap sur votre réplique active -->
+          <div class="flex gap-3 items-start">
+            <span
+              class="flex-shrink-0 w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 mt-0.5">
+              <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+            </span>
+            <div>
+              <p class="text-[11px] text-slate-700 leading-normal"><span class="font-bold text-slate-800">Tap sur votre
+                  réplique active</span> : Fait défiler les modes (Caché / Initiales / Lecture).</p>
+            </div>
+          </div>
+
+          <!-- Tap sur une autre réplique -->
+          <div class="flex gap-3 items-start">
+            <span
+              class="flex-shrink-0 w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 mt-0.5">
+              <i data-lucide="touchpad" class="w-3.5 h-3.5"></i>
+            </span>
+            <div>
+              <p class="text-[11px] text-slate-700 leading-normal"><span class="font-bold text-slate-800">Tap sur une
+                  autre réplique</span> : Saute directement à cette réplique.</p>
+            </div>
+          </div>
+
+          <!-- Mode Caché -->
+          <div class="flex gap-3 items-start">
+            <span
+              class="flex-shrink-0 w-6 h-6 rounded-full bg-rose-100 flex items-center justify-center text-rose-600 mt-0.5">
+              <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+            </span>
+            <div>
+              <p class="text-[11px] text-slate-700 leading-normal"><span class="font-bold text-slate-800">Lecture /
+                  Caché (Œil)</span> : Cache le texte de votre personnage (Mode Caché) pour réciter de tête, ou
+                l'affiche entièrement (Mode Lecture).</p>
+            </div>
+          </div>
+
+          <!-- Révélation progressive -->
+          <div class="flex gap-3 items-start">
+            <span
+              class="flex-shrink-0 w-6 h-6 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 mt-0.5">
+              <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+            </span>
+            <div>
+              <p class="text-[11px] text-slate-700 leading-normal"><span class="font-bold text-slate-800">Révélation
+                  progressive</span> : Option disponible dans les réglages pour dévoiler automatiquement vos répliques
+                déjà passées à mesure que vous avancez.</p>
+            </div>
+          </div>
+
+          <!-- Recentrer -->
+          <div class="flex gap-3 items-center">
+            <span
+              class="flex-shrink-0 w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
+              <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+            </span>
+            <div>
+              <p class="text-[11px] text-slate-700 leading-normal"><span
+                  class="font-bold text-slate-800">Recentrer</span> : Bouton flottant (vert, ou jaune en lecture auto)
+                pour revenir instantanément à la réplique active.</p>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Footer action -->
+      <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-end flex-shrink-0">
+        <button id="helpCloseBtnBottom"
+          class="px-4 py-2 bg-slate-800 hover:bg-slate-900 active:bg-slate-950 text-white text-xs font-bold rounded-xl transition-transform active:scale-95 shadow-md shadow-slate-900/10 cursor-pointer">
+          Compris
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      state, hooks, setHooks, parseScriptFromHtml, loadVoices,
+      nextAutoStep, stopPlay, togglePlay, toggleMasterTts, toggleSmartSkip,
+      speakCurrentBlock, hasSpokenText, matchesSelectedRole,
+      isLearningMode, getPartDisplayText,
+      stepRoleReplica, selectReplicaBlock, jumpToElement,
+      getSceneFirstIndex, getInitialFocusIndex,
+      setSilenceMultiplier, changeRole, setSelectedVoice, getGroupedVoices,
+      loadFontSizePreference, saveFontSizePreference
+    } from './engine.js';
+    import { unlockSmartJumpSfx, playSmartJumpSfx } from './sfx.js';
+
+    const MOBILE_FONT_SIZE_KEY = 'mobileFontSize';
+    let fontSize = loadFontSizePreference(MOBILE_FONT_SIZE_KEY, 18);
+
+    function scrollToReplica(cur, behavior = 'smooth') {
+      if (!cur) return;
+      const contentEl = document.getElementById('content');
+      if (contentEl) {
+        const contentRect = contentEl.getBoundingClientRect();
+        const curRect = cur.getBoundingClientRect();
+        const contentHeight = contentEl.clientHeight;
+        const curHeight = cur.offsetHeight;
+
+        // Si la réplique est très longue (plus de 60% de la hauteur de l'écran),
+        // on aligne le haut de la réplique avec une marge de respiration agréable (16px) pour garder le nom de personnage visible.
+        if (curHeight > contentHeight * 0.6) {
+          const targetScrollTop = curRect.top - contentRect.top + contentEl.scrollTop - 16;
+          contentEl.scrollTo({
+            top: targetScrollTop,
+            behavior: behavior
+          });
+        } else {
+          // Sinon, défilement centré standard très fluide
+          cur.scrollIntoView({ behavior: behavior, block: 'center' });
+        }
+      } else {
+        cur.scrollIntoView({ behavior: behavior, block: 'center' });
+      }
+    }
+
+    const roleSelect = document.getElementById('roleSelect');
+    const sceneSelect = document.getElementById('sceneSelect');
+    const sceneNav = document.getElementById('sceneNav');
+    const scriptContainer = document.getElementById('scriptContainer');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const playAutoBtn = document.getElementById('playAutoBtn');
+    const playIcon = document.getElementById('playIcon');
+    const masterTtsBtn = document.getElementById('masterTtsBtn');
+    const masterTtsIcon = document.getElementById('masterTtsIcon');
+    const helpOverlay = document.getElementById('helpOverlay');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsPopover = document.getElementById('settingsPopover');
+    const silenceSlider = document.getElementById('silenceSlider');
+
+    // UI Hooks setup for engine
+    setHooks({
+      onStateChange: (populate, preventScroll = false) => {
+        if (populate) populateMenus();
+        renderInterface(preventScroll);
+      },
+      onPlayStateChange: () => {
+        updatePlayUI();
+      },
+      onSilenceProgress: () => {
+        const ring = document.querySelector('.silence-progress');
+        if (ring) {
+          const radius = 10.5;
+          const circumference = 2 * Math.PI * radius;
+          const offset = circumference - (state.silenceProgress / 100) * circumference;
+          ring.style.strokeDasharray = `${circumference} ${circumference}`;
+          ring.style.strokeDashoffset = offset;
+        }
+      },
+      onVoicesLoaded: () => {
+        voiceSelect.innerHTML = '';
+        getGroupedVoices().forEach((group) => {
+          const optgroup = document.createElement('optgroup');
+          optgroup.label = group.label;
+          group.voices.forEach(({ voice, index }) => {
+            const opt = document.createElement('option');
+            opt.value = index;
+            opt.textContent = `${voice.name} (${voice.lang})`;
+            optgroup.appendChild(opt);
+          });
+          voiceSelect.appendChild(optgroup);
+        });
+        if (state.voices.length > 0) {
+          voiceSelect.classList.remove('hidden');
+          const selectedIdx = state.voices.indexOf(state.selectedVoice);
+          if (selectedIdx !== -1 && Array.from(voiceSelect.options).some(o => o.value === String(selectedIdx))) {
+            voiceSelect.value = String(selectedIdx);
+          } else {
+            voiceSelect.selectedIndex = 0;
+          }
+        }
+      },
+      onSmartSkipJump: (skippedCount) => {
+        if (skippedCount < 1) return 0;
+        return playSmartJumpSfx();
+      }
+    });
+
+    function toggleHelp() {
+      const isVisible = helpOverlay.style.display === 'flex';
+      helpOverlay.style.display = isVisible ? 'none' : 'flex';
+      if (helpOverlay.style.display === 'none') scriptContainer.focus();
+    }
+
+    document.getElementById('helpBtn').onclick = toggleHelp;
+    document.getElementById('closeHelpBtn').onclick = toggleHelp;
+    const helpCloseBtnBottom = document.getElementById('helpCloseBtnBottom');
+    if (helpCloseBtnBottom) helpCloseBtnBottom.onclick = toggleHelp;
+    helpOverlay.onclick = (e) => { if (e.target === helpOverlay) toggleHelp(); };
+
+    const guideOverlay = document.getElementById('guideOverlay');
+    function toggleGuide() {
+      const isVisible = guideOverlay.style.display === 'flex';
+      guideOverlay.style.display = isVisible ? 'none' : 'flex';
+      if (guideOverlay.style.display === 'none') {
+        scriptContainer.focus({ preventScroll: true });
+      }
+    }
+
+    const guideBtnOnb = document.getElementById('guideBtnOnboarding');
+    if (guideBtnOnb) {
+      guideBtnOnb.onclick = toggleGuide;
+    }
+    const guideBtnSet = document.getElementById('guideBtnSettings');
+    if (guideBtnSet) {
+      guideBtnSet.onclick = toggleGuide;
+    }
+    document.getElementById('closeGuideBtn').onclick = toggleGuide;
+    document.getElementById('guideCloseBtnBottom').onclick = toggleGuide;
+    guideOverlay.onclick = (e) => { if (e.target === guideOverlay) toggleGuide(); };
+
+    // --- MOBILE MENU LOGIC ---
+    const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
+    const mobileMenuPanel = document.getElementById('mobileMenuPanel');
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const closeMenuBtn = document.getElementById('closeMenuBtn');
+
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      mobileMenuOverlay.classList.remove('hidden');
+      // Small delay to allow display:block to apply before animating transform
+      setTimeout(() => {
+        mobileMenuPanel.classList.remove('translate-y-full');
+      }, 10);
+    });
+    document.getElementById('closeMenuBtn').addEventListener('click', () => {
+      mobileMenuPanel.classList.add('translate-y-full');
+      setTimeout(() => {
+        mobileMenuOverlay.classList.add('hidden');
+      }, 300);
+    });
+
+    mobileMenuOverlay.onclick = (e) => {
+      if (e.target === mobileMenuOverlay) {
+        mobileMenuPanel.classList.add('translate-y-full');
+        setTimeout(() => {
+          mobileMenuOverlay.classList.add('hidden');
+        }, 300);
+      }
+    };
+
+    silenceSlider.oninput = (e) => {
+      setSilenceMultiplier(e.target.value);
+      const display = document.getElementById('silenceValueDisplay');
+      if (display) display.textContent = 'x' + state.silenceMultiplier.toFixed(1);
+    };
+
+    function populateMenus() {
+      roleSelect.innerHTML = '<option value="">Rôle...</option>';
+      state.characters.forEach(char => {
+        const opt = document.createElement('option');
+        opt.value = char; opt.textContent = char;
+        roleSelect.appendChild(opt);
+      });
+      const noCharacters = state.characters.length === 0;
+      document.getElementById('roleGroup').classList.toggle('hidden', noCharacters);
+      document.getElementById('resetRoleBtn')?.classList.toggle('hidden', noCharacters);
+
+      sceneSelect.innerHTML = '<option value="">Navigation...</option>';
+      state.scenes.forEach((nav, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        if (nav.type === 'act') {
+          opt.textContent = nav.displayTitle.toUpperCase();
+          opt.title = nav.displayTitle;
+          opt.style.fontWeight = "bold";
+        } else {
+          const prefix = nav.parentActRoman ? `${nav.parentActRoman} · ` : "";
+          opt.textContent = prefix + nav.displayTitle;
+          const fullParts = [nav.parentAct, nav.displayTitle, nav.subtitle].filter(Boolean);
+          opt.title = fullParts.join(' — ');
+        }
+        sceneSelect.appendChild(opt);
+      });
+      sceneNav.classList.toggle('hidden', state.scenes.length === 0);
+    }
+
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+
+    function updatePlayUI() {
+      const basePlayClass = "cursor-pointer flex items-center justify-center w-16 h-16 rounded-full text-white active:scale-95 transition-all ";
+      const pText = document.getElementById('playText');
+      if (state.isPlaying) {
+        playAutoBtn.className = basePlayClass + "bg-amber-500 shadow-[0_8px_20px_rgba(245,158,11,0.4)] pulse-heavy-btn";
+        playAutoBtn.innerHTML = '<i id="playIcon" data-lucide="pause" class="w-8 h-8"></i>';
+        if (pText) pText.textContent = "Pause";
+        scriptContainer.classList.add('is-playing-mode');
+      } else {
+        playAutoBtn.className = basePlayClass + "bg-blue-700 shadow-[0_8px_20px_rgba(29,78,216,0.4)]";
+        playAutoBtn.innerHTML = '<i id="playIcon" data-lucide="play" class="w-8 h-8 ml-1"></i>';
+        if (pText) pText.textContent = "AutoPlay";
+        scriptContainer.classList.remove('is-playing-mode');
+      }
+      lucide.createIcons();
+    }
+
+    function updateRoleCounter() {
+      const counterSpan = document.getElementById('roleCounter');
+      const progressBar = document.getElementById('roleProgressBar');
+      if (!state.selectedRole) {
+        counterSpan.textContent = "0 / 0";
+        progressBar.style.width = "0%";
+        return;
+      }
+      const myReplicas = state.elements
+        .map((el, index) => ({ ...el, originalIndex: index }))
+        .filter((el) => el.type === 'character' && matchesSelectedRole(el) && hasSpokenText(el.originalIndex));
+      const total = myReplicas.length;
+      const currentIndexInRole = myReplicas.findIndex(r => r.originalIndex >= state.currentElementIndex);
+      const currentDisplay = currentIndexInRole === -1 ? total : Math.max(1, currentIndexInRole + (matchesSelectedRole(state.elements[state.currentElementIndex]) ? 1 : 0));
+      counterSpan.textContent = `${currentDisplay} / ${total}`;
+      const percent = total > 0 ? (currentDisplay / total) * 100 : 0;
+      progressBar.style.width = `${percent}%`;
+    }
+
+    function escapeHtml(text) {
+      return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatDisplayHtml(text) {
+      return escapeHtml(text).replace(/\n/g, '<br>');
+    }
+
+    function renderRolePartHtml(part, showFull) {
+      const fullHtml = formatDisplayHtml(part.content);
+      if (showFull) {
+        return `<span class="role-highlight"><span class="force-visible">${fullHtml}</span></span>`;
+      }
+      if (state.mode === 'initials' && state.selectedRole) {
+        const initialsHtml = formatDisplayHtml(getPartDisplayText(part, 'initials'));
+        return `<span class="role-highlight"><span class="hidden-text">${fullHtml}</span><span class="initials-overlay" aria-hidden="true">${initialsHtml}</span></span>`;
+      }
+      return `<span class="role-highlight"><span class="hidden-text">${fullHtml}</span></span>`;
+    }
+
+    function createEventBanner(el) {
+      if (!el.isFreeBlock) {
+        const div = document.createElement('div');
+        div.className = 'event-banner';
+        div.textContent = el.text;
+        return div;
+      }
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'free-block-banner';
+
+      const hasBody = Boolean(el.bodyHtml);
+      const header = document.createElement('div');
+      header.className = hasBody ? 'free-block-header is-collapsible' : 'free-block-header';
+
+      const headerContent = document.createElement('div');
+      headerContent.className = 'free-block-content';
+      headerContent.innerHTML = el.headerHtml;
+      header.appendChild(headerContent);
+
+      if (hasBody) {
+        header.setAttribute('role', 'button');
+        header.setAttribute('aria-expanded', String(Boolean(el.isExpanded)));
+
+        const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        chevron.setAttribute('class', 'free-block-toggle-icon');
+        chevron.setAttribute('viewBox', '0 0 24 24');
+        chevron.setAttribute('fill', 'none');
+        chevron.setAttribute('stroke', 'currentColor');
+        chevron.setAttribute('stroke-width', '2.25');
+        chevron.setAttribute('stroke-linecap', 'round');
+        chevron.setAttribute('stroke-linejoin', 'round');
+        chevron.setAttribute('aria-hidden', 'true');
+        chevron.innerHTML = '<polyline points="6 9 12 15 18 9"></polyline>';
+        header.appendChild(chevron);
+
+        const body = document.createElement('div');
+        body.className = 'free-block-body free-block-content';
+        body.innerHTML = el.bodyHtml;
+        body.hidden = !el.isExpanded;
+
+        header.onclick = (e) => {
+          e.stopPropagation();
+          el.isExpanded = !el.isExpanded;
+          body.hidden = !el.isExpanded;
+          header.setAttribute('aria-expanded', String(el.isExpanded));
+          window.requestAnimationFrame(updateRecenterBtn);
+        };
+
+        wrapper.appendChild(header);
+        wrapper.appendChild(body);
+      } else {
+        wrapper.appendChild(header);
+      }
+
+      return wrapper;
+    }
+
+    function createSectionNoteDiv(el) {
+      const div = document.createElement('div');
+      div.className = 'section-intro-block text-sm text-slate-600 text-left leading-relaxed';
+      if (Array.isArray(el.parts) && el.parts.length > 0) {
+        div.innerHTML = el.parts.map(p => (
+          p.type === 'didascalie'
+            ? `<span class="didascalie-style">${formatDisplayHtml(p.content)}</span>`
+            : formatDisplayHtml(p.content)
+        )).join('');
+      } else {
+        div.textContent = el.text;
+      }
+      return div;
+    }
+
+    function createReplicaBlockDiv(charIndex, { addId = true } = {}) {
+      const blockDiv = document.createElement('div');
+      if (addId) blockDiv.id = `block-${charIndex}`;
+      const isCurrent = charIndex === state.currentElementIndex;
+      const focusClass = isCurrent ? (state.isPlaying ? "is-focused-play" : "is-focused") : "";
+      blockDiv.className = `replica-block cursor-pointer ${focusClass}`;
+      blockDiv.onclick = (e) => {
+        if (e.target.closest('.action-button')) return;
+        const isFocusedRoleBlock =
+          state.selectedRole &&
+          charIndex === state.currentElementIndex &&
+          matchesSelectedRole(state.elements[charIndex]);
+        if (isFocusedRoleBlock) {
+          cycleMode();
+          return;
+        }
+        selectReplicaBlock(charIndex);
+      };
+      return blockDiv;
+    }
+
+    function renderInterface(preventScroll = false) {
+      const targetOldEl = document.getElementById('block-' + state.currentElementIndex);
+      let wasCentered = false;
+      if (targetOldEl) {
+        const activeRect = targetOldEl.getBoundingClientRect();
+        const contentEl = document.getElementById('content');
+        if (contentEl) {
+          const contentRect = contentEl.getBoundingClientRect();
+          const activeCenter = activeRect.top + activeRect.height / 2;
+          const contentCenter = contentRect.top + contentRect.height / 2;
+          // If the center of the active block is within 80px of the center of the viewport, consider it centered
+          if (Math.abs(activeCenter - contentCenter) < 80) {
+            wasCentered = true;
+          }
+        }
+      }
+
+      const currentNavPoint = state.scenes.slice().reverse().find(s => s.elementIndex <= state.currentElementIndex);
+      if (currentNavPoint) {
+        sceneSelect.value = state.scenes.indexOf(currentNavPoint);
+        const selectedOption = sceneSelect.options[sceneSelect.selectedIndex];
+        sceneSelect.title = selectedOption?.title || selectedOption?.text || "";
+      }
+      roleSelect.value = state.selectedRole;
+      const smartSkipCheck = document.getElementById('smartSkipCheck');
+      if (smartSkipCheck) smartSkipCheck.checked = state.smartSkip;
+      if (silenceSlider) silenceSlider.value = String(state.silenceMultiplier);
+      const silenceDisplay = document.getElementById('silenceValueDisplay');
+      if (silenceDisplay) silenceDisplay.textContent = 'x' + state.silenceMultiplier.toFixed(1);
+
+      const pBtn = document.getElementById('prevSceneBtn');
+      const nBtn = document.getElementById('nextSceneBtn');
+      const tModeBtn = document.getElementById('toggleModeBtn');
+      const hasScenes = state.scenes.length > 0;
+      if (pBtn) pBtn.style.visibility = hasScenes ? 'visible' : 'hidden';
+      if (nBtn) nBtn.style.visibility = hasScenes ? 'visible' : 'hidden';
+      if (state.selectedRole) {
+        if (tModeBtn) { tModeBtn.style.visibility = 'visible'; tModeBtn.disabled = false; }
+      } else {
+        if (state.mode === 'initials') state.mode = 'learning';
+        if (tModeBtn) { tModeBtn.style.visibility = 'hidden'; tModeBtn.disabled = true; }
+      }
+      updateModeUI();
+
+      const baseTtsClass = "flex flex-col items-center justify-center w-14 h-14 rounded-full transition-colors relative ";
+      if (state.isPlaying) {
+        masterTtsBtn.className = baseTtsClass + "text-amber-600 opacity-50 cursor-not-allowed";
+        masterTtsBtn.innerHTML = '<i id="masterTtsIcon" data-lucide="volume-2" class="w-7 h-7"></i><span class="text-[9px] font-bold uppercase mt-1">Écouter</span>';
+      } else if (state.ttsEnabled) {
+        masterTtsBtn.className = baseTtsClass + "text-blue-600 hover:bg-blue-50 active:bg-blue-100";
+        masterTtsBtn.innerHTML = '<i id="masterTtsIcon" data-lucide="volume-2" class="w-7 h-7"></i><span class="text-[9px] font-bold uppercase mt-1">Écouter</span>';
+      } else {
+        masterTtsBtn.className = baseTtsClass + "text-gray-400 hover:bg-gray-100 active:bg-gray-200";
+        masterTtsBtn.innerHTML = '<i id="masterTtsIcon" data-lucide="volume-x" class="w-7 h-7"></i><span class="text-[9px] font-bold uppercase mt-1">Écouter</span>';
+      }
+      lucide.createIcons();
+
+      const topBar = document.getElementById('mobileTopBar');
+      const bottomBar = document.getElementById('mobileBottomBar');
+      const content = document.getElementById('content');
+      if (state.elements.length === 0) {
+        if (topBar) topBar.classList.add('hidden');
+        if (bottomBar) bottomBar.classList.add('hidden');
+        if (content) {
+          content.classList.remove('pb-[120px]');
+          content.classList.add('pb-4');
+        }
+        return;
+      } else {
+        if (topBar) topBar.classList.remove('hidden');
+        if (bottomBar) bottomBar.classList.remove('hidden');
+        if (content) {
+          content.classList.remove('pb-4');
+          content.classList.add('pb-[120px]');
+        }
+      }
+
+      const contentEl = document.getElementById('content');
+      const prevScrollTop = contentEl ? contentEl.scrollTop : 0;
+      scriptContainer.innerHTML = '';
+      const fragment = document.createDocumentFragment();
+      let currentBlockDiv = null;
+      let lastCharacterIndex = -1;
+
+      state.elements.forEach((el, index) => {
+        if (el.type === 'title') {
+          const div = document.createElement('div');
+          div.className = "w-full text-center text-2xl font-serif font-bold my-4 text-gray-800 uppercase tracking-widest";
+          div.textContent = el.text;
+          fragment.appendChild(div);
+        }
+        else if (el.type === 'act') {
+          currentBlockDiv = null;
+          lastCharacterIndex = -1;
+          const div = document.createElement('div');
+          div.id = `block-${index}`;
+          div.className = "act-header";
+          div.textContent = el.text;
+          fragment.appendChild(div);
+        }
+        else if (el.type === 'scene') {
+          currentBlockDiv = null;
+          lastCharacterIndex = -1;
+          const div = document.createElement('div');
+          div.id = `block-${index}`;
+          div.className = "scene-header w-full mt-12 mb-6 border-b-2 border-gray-200 pb-2";
+
+          const titleDiv = document.createElement('div');
+          titleDiv.className = "text-2xl font-bold text-blue-800";
+          titleDiv.textContent = el.text;
+          div.appendChild(titleDiv);
+
+          if (el.subtitle) {
+            const subDiv = document.createElement('div');
+            subDiv.className = "text-2xl font-bold text-blue-800/75 whitespace-pre-line";
+            subDiv.textContent = el.subtitle;
+            div.appendChild(subDiv);
+          }
+
+          fragment.appendChild(div);
+
+          const navObj = state.scenes.find(s => s.elementIndex === index);
+          if (navObj && navObj.characters.length > 0) {
+            const charListDiv = document.createElement('div');
+            charListDiv.className = "scene-characters-list w-full text-left";
+            charListDiv.textContent = navObj.characters.map(c => c.toUpperCase()).join(', ');
+            fragment.appendChild(charListDiv);
+          }
+        } else if (el.type === 'event') {
+          currentBlockDiv = null;
+          fragment.appendChild(createEventBanner(el));
+        } else if (el.type === 'character') {
+          lastCharacterIndex = index;
+          const isCurrent = index === state.currentElementIndex;
+          currentBlockDiv = createReplicaBlockDiv(index, { addId: true });
+          fragment.appendChild(currentBlockDiv);
+
+          if (isCurrent) {
+            const actionZone = document.createElement('div');
+            actionZone.className = "action-zone";
+
+            const isMyRole = matchesSelectedRole(el);
+            const isLearningMyRole = isLearningMode() && isMyRole;
+
+            const btn = document.createElement('button');
+            let btnClass = "action-button ";
+
+            if (state.isSilencing) {
+              btn.className = btnClass + " is-active-play";
+              btn.innerHTML = `
+                <svg class="silence-timer-inline" viewBox="0 0 24 24">
+                  <circle class="silence-ring" cx="12" cy="12" r="10.5"></circle>
+                  <circle class="silence-progress" cx="12" cy="12" r="10.5" style="stroke-dasharray: 66 66; stroke-dashoffset: 66"></circle>
+                </svg>
+              `;
+              btn.onclick = (e) => {
+                e.stopPropagation();
+                nextAutoStep();
+              };
+            } else if (isLearningMyRole) {
+              btn.className = btnClass + " is-muted";
+              btn.innerHTML = `<i data-lucide="volume-2" class="w-4 h-4"></i>`;
+            } else {
+              if (state.isPlaying) {
+                btnClass += "is-active-play";
+                btn.innerHTML = '<i data-lucide="volume-2" class="w-5 h-5"></i>';
+                btn.title = "Stop Audio (Autoplay en cours)";
+              } else if (state.ttsEnabled) {
+                btnClass += "is-active-manual";
+                btn.innerHTML = '<i data-lucide="volume-2" class="w-5 h-5"></i>';
+                btn.title = "Lire cette réplique (TTS activé)";
+              } else {
+                btnClass += "is-ghost";
+                btn.innerHTML = '<i data-lucide="volume-x" class="w-5 h-5"></i>';
+                btn.title = "TTS Désactivé";
+              }
+              btn.className = btnClass;
+              btn.onclick = (e) => {
+                e.stopPropagation();
+                if (state.isPlaying) {
+                  stopPlay();
+                } else if (state.ttsEnabled) {
+                  state.ttsEnabled = false;
+                  window.speechSynthesis.cancel();
+                  renderInterface();
+                } else {
+                  state.ttsEnabled = true;
+                  state.lastSpokenBlockIndex = -1;
+                  renderInterface();
+                }
+              };
+            }
+
+            actionZone.appendChild(btn);
+
+            if (state.isPlaying) {
+              const nextArrow = document.createElement('div');
+              nextArrow.className = "pulse-next-arrow";
+              nextArrow.innerHTML = '<i data-lucide="arrow-down" class="w-4 h-4"></i>';
+              actionZone.appendChild(nextArrow);
+            }
+            currentBlockDiv.appendChild(actionZone);
+          }
+
+          const div = document.createElement('div');
+          const charTextColor = state.isPlaying && isCurrent ? 'text-amber-800' : 'text-blue-900';
+          div.className = `font-bold text-lg mt-2 mb-0 transition-all ${isCurrent ? charTextColor + ' scale-105 origin-left' : charTextColor + ' opacity-70'}`;
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = "char-name-base";
+          nameSpan.textContent = el.text.toUpperCase();
+          div.appendChild(nameSpan);
+
+          if (el.directions) {
+            const dirSpan = document.createElement('span');
+            dirSpan.className = "text-sm font-medium text-slate-500 italic ml-1.5";
+            dirSpan.textContent = el.directions;
+            div.appendChild(dirSpan);
+          }
+
+          currentBlockDiv.appendChild(div);
+        } else if (el.type === 'note') {
+          fragment.appendChild(createSectionNoteDiv(el));
+        } else if (el.type === 'didascalie' && !currentBlockDiv && lastCharacterIndex === -1) {
+          const div = document.createElement('div');
+          div.className = "section-intro-block didascalie-style text-sm text-left";
+          div.textContent = el.text;
+          fragment.appendChild(div);
+        } else if (currentBlockDiv || lastCharacterIndex !== -1) {
+          if (!currentBlockDiv) {
+            currentBlockDiv = createReplicaBlockDiv(lastCharacterIndex, { addId: false });
+            fragment.appendChild(currentBlockDiv);
+          }
+          const div = document.createElement('div');
+          if (el.type === 'didascalie') {
+            div.className = "didascalie-style my-1 text-sm text-left";
+            div.textContent = el.text;
+          } else if (el.type === 'replique') {
+            const isRole = matchesSelectedRole(el);
+            const isFocusedBlock = (lastCharacterIndex === state.currentElementIndex);
+            const isFocused = isFocusedBlock && !isRole;
+            const focusedBg = state.isPlaying ? 'bg-amber-50' : 'bg-green-50';
+
+            div.className = `mb-0.5 py-0.5 transition-all ${isFocused ? focusedBg : ''} text-left group leading-normal`;
+
+            const htmlParts = el.parts.map(p => {
+              if (p.type === 'didascalie') {
+                return `<span class="didascalie-style">${formatDisplayHtml(p.content)}</span>`;
+              } else {
+                if (isRole) {
+                  const show = (state.mode === 'reading') || (state.revealPassed && index < state.currentElementIndex);
+                  return renderRolePartHtml(p, show);
+                } else {
+                  return formatDisplayHtml(p.content);
+                }
+              }
+            });
+            div.innerHTML = htmlParts.join("");
+          }
+          currentBlockDiv.appendChild(div);
+        }
+      });
+
+      scriptContainer.appendChild(fragment);
+      lucide.createIcons();
+      speakCurrentBlock();
+
+      const cur = document.querySelector('.replica-block.is-focused, .replica-block.is-focused-play');
+      if (preventScroll) {
+        if (contentEl) contentEl.scrollTop = prevScrollTop;
+      } else if (cur) {
+        const scrollBehavior = wasCentered ? 'auto' : 'smooth';
+        scrollToReplica(cur, scrollBehavior);
+      }
+      updateRoleCounter();
+      setTimeout(() => {
+        if (typeof updateRecenterBtn === 'function') updateRecenterBtn();
+      }, 50);
+    }
+
+    // Les événements clavier ont été supprimés pour la version mobile.
+    // Bientôt remplacés par des gestes tactiles (swipes, taps).
+
+    function goToPrevScene() {
+      const currentNavIdx = state.scenes.slice().reverse().findIndex(s => s.elementIndex <= state.currentElementIndex);
+      if (currentNavIdx === -1) return;
+      const actualIdx = (state.scenes.length - 1) - currentNavIdx;
+      if (actualIdx > 0) {
+        const targetNav = state.scenes[actualIdx - 1];
+        jumpToElement(getSceneFirstIndex(targetNav));
+      }
+    }
+
+    function goToNextScene() {
+      const nextNav = state.scenes.find(s => s.elementIndex > state.currentElementIndex);
+      if (nextNav) {
+        jumpToElement(getSceneFirstIndex(nextNav));
+      }
+    }
+
+    function goToPrevReplica() {
+      if (state.currentElementIndex <= 0) return;
+      for (let i = state.currentElementIndex - 1; i >= 0; i--) {
+        if (state.elements[i].type === 'character' && hasSpokenText(i)) {
+          selectReplicaBlock(i);
+          break;
+        }
+      }
+    }
+
+    function goToNextReplica() {
+      for (let i = state.currentElementIndex + 1; i < state.elements.length; i++) {
+        if (state.elements[i].type === 'character' && hasSpokenText(i)) {
+          selectReplicaBlock(i);
+          break;
+        }
+      }
+    }
+
+    document.getElementById('prevSceneBtn').onclick = goToPrevScene;
+    document.getElementById('nextSceneBtn').onclick = goToNextScene;
+
+    // --- Gestion du Recentrage et du Scroll ---
+    const contentEl = document.getElementById('content');
+    const recenterBtn = document.getElementById('recenterBtn');
+    let lastDir = null;
+
+    function updateRecenterBtn() {
+      const focusedEl = document.querySelector('.replica-block.is-focused, .replica-block.is-focused-play');
+      if (!focusedEl) {
+        recenterBtn.classList.remove('visible');
+        return;
+      }
+
+      const rect = focusedEl.getBoundingClientRect();
+      const topBoundary = 60; // Top bar height
+      const bottomBoundary = window.innerHeight - 88; // Bottom bar height
+
+      const isVisible = rect.bottom >= topBoundary && rect.top <= bottomBoundary;
+
+      if (!isVisible) {
+        recenterBtn.classList.add('visible');
+        const isAbove = rect.bottom < topBoundary;
+        const dir = isAbove ? 'above' : 'below';
+
+        if (focusedEl.classList.contains('is-focused-play')) {
+          recenterBtn.classList.add('is-yellow');
+        } else {
+          recenterBtn.classList.remove('is-yellow');
+        }
+
+        if (lastDir !== dir) {
+          const upIcon = document.getElementById('recenterArrowUp');
+          const downIcon = document.getElementById('recenterArrowDown');
+          if (upIcon && downIcon) {
+            if (isAbove) {
+              upIcon.classList.remove('hidden');
+              downIcon.classList.add('hidden');
+            } else {
+              upIcon.classList.add('hidden');
+              downIcon.classList.remove('hidden');
+            }
+          }
+          lastDir = dir;
+        }
+      } else {
+        if (recenterBtn.classList.contains('visible')) {
+          recenterBtn.classList.remove('visible');
+          lastDir = null;
+        }
+      }
+    }
+
+    contentEl.addEventListener('scroll', () => {
+      window.requestAnimationFrame(updateRecenterBtn);
+    });
+
+    recenterBtn.onclick = () => {
+      const focusedEl = document.querySelector('.replica-block.is-focused, .replica-block.is-focused-play');
+      if (focusedEl) {
+        scrollToReplica(focusedEl, 'smooth');
+      }
+      recenterBtn.classList.remove('visible');
+    };
+
+    // --- Gestion des Swipes (Touch Events) ---
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchEndX = 0;
+    let touchEndY = 0;
+    let touchStartTime = 0;
+    let touchTracking = false;
+    const SWIPE_THRESHOLD = 50;
+    const SWIPE_MAX_DURATION_MS = 700;
+    const SWIPE_DIRECTION_RATIO = 1.4;
+
+    contentEl.addEventListener('touchstart', (e) => {
+      // Ignorer si multi-touch ou si on touche un bouton / contrôle
+      if (e.touches.length !== 1 || e.target.closest('button, input, select, .action-button, .action-zone')) {
+        touchTracking = false;
+        return;
+      }
+      touchTracking = true;
+      touchStartTime = Date.now();
+      touchStartX = e.changedTouches[0].screenX;
+      touchStartY = e.changedTouches[0].screenY;
+    }, { passive: true });
+
+    contentEl.addEventListener('touchend', (e) => {
+      if (!touchTracking) return;
+      touchTracking = false;
+      if (e.changedTouches.length !== 1 || e.target.closest('button, input, select, .action-button, .action-zone')) return;
+      if (Date.now() - touchStartTime > SWIPE_MAX_DURATION_MS) return;
+      unlockSmartJumpSfx();
+      touchEndX = e.changedTouches[0].screenX;
+      touchEndY = e.changedTouches[0].screenY;
+      handleSwipe();
+    }, { passive: true });
+
+    const SWIPE_HINT_KEY = 'mobileRoleSwipeHintSeen';
+    let swipeHintTimer = null;
+
+    function hideSwipeHint() {
+      const toast = document.getElementById('swipeHintToast');
+      if (toast) toast.classList.add('hidden');
+      if (swipeHintTimer) {
+        clearTimeout(swipeHintTimer);
+        swipeHintTimer = null;
+      }
+    }
+
+    function showSwipeHintIfNeeded() {
+      if (localStorage.getItem(SWIPE_HINT_KEY)) return;
+      const toast = document.getElementById('swipeHintToast');
+      if (!toast) return;
+      localStorage.setItem(SWIPE_HINT_KEY, '1');
+      toast.classList.remove('hidden');
+      if (swipeHintTimer) clearTimeout(swipeHintTimer);
+      swipeHintTimer = setTimeout(hideSwipeHint, 3500);
+    }
+
+    function handleSwipe() {
+      const deltaX = touchEndX - touchStartX;
+      const deltaY = touchEndY - touchStartY;
+
+      // Vertical gestures stay strictly native scroll in all modes; horizontal swipe requires clear horizontal intent
+      if (Math.abs(deltaX) > SWIPE_THRESHOLD && Math.abs(deltaX) > Math.abs(deltaY) * SWIPE_DIRECTION_RATIO) {
+        hideSwipeHint();
+        if (deltaX > 0) {
+          if (state.selectedRole) stepRoleReplica(-1);
+          else goToPrevReplica();
+        } else {
+          if (state.selectedRole) stepRoleReplica(1);
+          else goToNextReplica();
+        }
+      }
+    }
+    document.getElementById('resetRoleBtn').onclick = () => {
+      const first = state.elements.findIndex((el, idx) => el.type === 'character' && matchesSelectedRole(el) && hasSpokenText(idx));
+      if (first !== -1) {
+        jumpToElement(first, { preventScroll: true });
+        setTimeout(() => {
+          scriptContainer.focus({ preventScroll: true });
+          const target = document.getElementById(`block-${state.currentElementIndex}`);
+          if (target) scrollToReplica(target, 'smooth');
+        }, 50);
+      }
+    };
+
+    document.getElementById('resetBtn').onclick = () => {
+      const currentNavPoint = state.scenes.slice().reverse().find(s => s.elementIndex <= state.currentElementIndex);
+      if (currentNavPoint) {
+        jumpToElement(getSceneFirstIndex(currentNavPoint), { preventScroll: true });
+        setTimeout(() => {
+          scriptContainer.focus({ preventScroll: true });
+          const target = document.getElementById(`block-${state.currentElementIndex}`);
+          if (target) scrollToReplica(target, 'smooth');
+        }, 50);
+      }
+    };
+    sceneSelect.onchange = (e) => {
+      if (e.target.value !== "") {
+        const targetNav = state.scenes[parseInt(e.target.value)];
+        jumpToElement(getSceneFirstIndex(targetNav), { preventScroll: true });
+        setTimeout(() => {
+          scriptContainer.focus({ preventScroll: true });
+          const target = document.getElementById(`block-${state.currentElementIndex}`);
+          if (target) scrollToReplica(target, 'smooth');
+        }, 50);
+      }
+    };
+
+    document.getElementById('importBtn').onclick = () => document.getElementById('fileInput').click();
+    const onboardingBtn = document.getElementById('importBtnOnboarding');
+    if (onboardingBtn) {
+      onboardingBtn.onclick = () => document.getElementById('fileInput').click();
+    }
+    document.getElementById('fileInput').onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (state.isPlaying) stopPlay();
+      const res = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+      localStorage.setItem('savedScript', res.value);
+      parseScriptFromHtml(res.value);
+      state.currentElementIndex = getInitialFocusIndex();
+      state.lastSpokenBlockIndex = -1;
+      renderInterface();
+    };
+
+    roleSelect.onchange = (e) => {
+      changeRole(e.target.value);
+      if (state.selectedRole) showSwipeHintIfNeeded();
+      scriptContainer.focus({ preventScroll: true });
+    };
+
+    const DEFAULT_FONT_SIZE = 18;
+    const zoomResetBtn = document.getElementById('zoomResetBtn');
+
+    function updateZoomResetUI() {
+      if (!zoomResetBtn) return;
+      const isDefault = fontSize === DEFAULT_FONT_SIZE;
+      zoomResetBtn.disabled = isDefault;
+      zoomResetBtn.classList.toggle('text-gray-400', isDefault);
+      zoomResetBtn.classList.toggle('opacity-40', isDefault);
+      zoomResetBtn.classList.toggle('text-blue-600', !isDefault);
+    }
+
+    function applyFontSize(nextSize) {
+      fontSize = saveFontSizePreference(MOBILE_FONT_SIZE_KEY, nextSize);
+      scriptContainer.style.fontSize = fontSize + 'px';
+      updateZoomResetUI();
+    }
+
+    document.getElementById('zoomInBtn').onclick = () => { applyFontSize(fontSize + 2); scriptContainer.focus(); };
+    document.getElementById('zoomOutBtn').onclick = () => { applyFontSize(fontSize - 2); scriptContainer.focus(); };
+    if (zoomResetBtn) {
+      zoomResetBtn.onclick = () => { applyFontSize(DEFAULT_FONT_SIZE); scriptContainer.focus(); };
+    }
+    function updateModeUI() {
+      const btn = document.getElementById('toggleModeBtn');
+      if (!btn) return;
+      if (!state.selectedRole && state.mode === 'initials') {
+        state.mode = 'learning';
+      }
+      if (state.mode === 'reading') {
+        btn.className = "flex flex-col items-center justify-center w-14 h-14 rounded-full text-gray-500 hover:bg-gray-100 active:bg-gray-200 transition-colors";
+        btn.innerHTML = '<i data-lucide="eye" class="w-7 h-7"></i><span class="text-[9px] font-bold uppercase mt-1">Lecture</span>';
+      } else if (state.mode === 'initials') {
+        btn.className = "flex flex-col items-center justify-center w-14 h-14 rounded-full text-amber-600 hover:bg-amber-50 active:bg-amber-100 transition-colors";
+        btn.innerHTML = '<i data-lucide="type" class="w-7 h-7"></i><span class="text-[9px] font-bold uppercase mt-1">Initiales</span>';
+      } else {
+        btn.className = "flex flex-col items-center justify-center w-14 h-14 rounded-full text-blue-600 hover:bg-blue-50 active:bg-blue-100 transition-colors";
+        btn.innerHTML = '<i data-lucide="eye-off" class="w-7 h-7"></i><span class="text-[9px] font-bold uppercase mt-1">Caché</span>';
+      }
+      lucide.createIcons();
+    }
+
+    const MODE_CYCLE = { learning: 'initials', initials: 'reading', reading: 'learning' };
+
+    function cycleMode() {
+      if (!state.selectedRole) return;
+      state.mode = MODE_CYCLE[state.mode] || 'learning';
+      updateModeUI();
+      renderInterface();
+      scriptContainer.focus({ preventScroll: true });
+    }
+
+    const toggleModeBtn = document.getElementById('toggleModeBtn');
+    if (toggleModeBtn) {
+      toggleModeBtn.onclick = cycleMode;
+    }
+
+    document.querySelectorAll('input[name="appMode"]').forEach(r => r.onchange = (e) => {
+      if (e.target.value === 'initials' && !state.selectedRole) return;
+      state.mode = e.target.value;
+      updateModeUI();
+      renderInterface(); scriptContainer.focus();
+    });
+
+    voiceSelect.onchange = (e) => {
+      setSelectedVoice(state.voices[e.target.value]);
+    };
+
+    document.getElementById('revealPassedCheck').onchange = (e) => { state.revealPassed = e.target.checked; renderInterface(); scriptContainer.focus(); };
+    const smartSkipCheck = document.getElementById('smartSkipCheck');
+    if (smartSkipCheck) {
+      smartSkipCheck.onchange = () => {
+        unlockSmartJumpSfx();
+        toggleSmartSkip();
+        scriptContainer.focus({ preventScroll: true });
+      };
+    }
+    playAutoBtn.onclick = () => {
+      unlockSmartJumpSfx();
+      togglePlay();
+    };
+    masterTtsBtn.onclick = () => {
+      toggleMasterTts();
+      setTimeout(() => {
+        const cur = document.querySelector('.replica-block.is-focused, .replica-block.is-focused-play');
+        if (cur) scrollToReplica(cur, 'smooth');
+      }, 50);
+    };
+
+    window.onload = () => {
+      scriptContainer.style.fontSize = fontSize + 'px';
+      updateZoomResetUI();
+      const saved = localStorage.getItem('savedScript');
+      if (saved) {
+        parseScriptFromHtml(saved);
+        state.currentElementIndex = getInitialFocusIndex();
+      }
+      renderInterface();
+      loadVoices();
+      lucide.createIcons();
+      updateModeUI();
+
+      // Enregistrement du Service Worker pour le mode hors-ligne
+      if ('serviceWorker' in navigator) {
+        let refreshing = false;
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController || refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });
+      }
+    };
+  </script>
+</body>
+
+</html>

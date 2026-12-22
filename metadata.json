@@ -1,0 +1,5 @@
+{
+  "name": "REPETA",
+  "description": "Application avancée pour apprendre et répéter des textes de théâtre avec navigation intelligente, lecture vocale et mode lecture automatique (autoplay) avec gestion du silence pour le rôle sélectionné.",
+  "requestFramePermissions": []
+}
